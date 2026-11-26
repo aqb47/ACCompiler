@@ -11,11 +11,14 @@ static int is_option(char* str) {
 
 // Returns malloc'd path with extension replaced by extension (ext). Removes extension if ext is \0
 static char* with_ext(char* path, char* ext) {
+    char* out = NULL;
+    int len;
+
     char* slash = strrchr(path, '/');
     char* dot = strrchr(path, '.');
 
-    char* out = NULL;
-    int len;
+    // Last dot is in a folder name
+    if (dot - slash < 0) return out;
 
     // No extension
     if (dot == NULL) return out;
@@ -75,6 +78,7 @@ int main(int argc, char* argv[]) {
     char* asm_path = with_ext(argv[1], ".s");
     char* exe_path = with_ext(argv[1], "");
 
+    // Check if paths are valid
     if (preprocess_path == NULL || asm_path == NULL || exe_path == NULL) {
         fprintf(stderr, "File %s does not exist\n", argv[0]);
 
@@ -118,10 +122,9 @@ int main(int argc, char* argv[]) {
 
     // 2. Compile (stubbed, creates '.s' file)
     int compile_return_code = run(compile_command);
+    unlink(preprocess_path);
 
     if (compile_return_code != 0) {
-        unlink(preprocess_path);
-
         free(preprocess_path);
         free(asm_path);
         free(exe_path);
@@ -129,13 +132,15 @@ int main(int argc, char* argv[]) {
         return 5;
     }
 
+    if (lex || parse || codegen) { 
+        unlink(exe_path);
+    }
+
     // 3. Assemble and link (creates executable)
     int asm_return_code = run(asm_command);
+    unlink(asm_path);
 
     if (asm_return_code != 0) {
-        unlink(preprocess_path);
-        unlink(asm_path);
-        
         free(preprocess_path);
         free(asm_path);
         free(exe_path);
@@ -143,15 +148,9 @@ int main(int argc, char* argv[]) {
         return 6;
     }
 
-    // Remove .s and .i files
-    unlink(preprocess_path);
-    unlink(asm_path);
-
     free(preprocess_path);
     free(asm_path);
     free(exe_path);
-
-    if (lex || parse || codegen) unlink(exe_path);
 
     return 0;
 }
