@@ -46,6 +46,12 @@ typedef struct {
     int capacity;
 } TokArray;
 
+// How to use ->
+//     TokArray list;
+//     TokArray_init(&list);
+//     get_token_list(&list, "test1.c");
+//     free(list.arr);
 int get_token_list(TokArray* token_list, const char* path);
+int TokArray_init(TokArray* tokarr);
 
 #endif

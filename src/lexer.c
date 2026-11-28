@@ -6,9 +6,9 @@
 #include <string.h>
 
 static char* get_file_string(const char* path);
-static TokArray TokArray_init(void);
 static int TokArray_append(TokArray* tokarr, Token token);
 static void print_token_list(TokArray token_list);
+static TokType get_char_toktype(char c);
 
 // Get malloc'd buffer from file
 static char* get_file_string(const char* path) {
@@ -39,31 +39,33 @@ static char* get_file_string(const char* path) {
 }
 
 // Initialize dynamic token list
-static TokArray TokArray_init(void) {
-    TokArray tokarr;
-    tokarr.arr = malloc(sizeof(Token));
-    tokarr.size = 0;
-    tokarr.capacity = 1;
+int TokArray_init(TokArray* tokarr) {
+    tokarr->arr = malloc(sizeof(Token));
+    if (tokarr->arr == NULL) {
+        return 1;
+    }
 
-    return tokarr;
+    tokarr->size = 0;
+    tokarr->capacity = 1;
+
+    return 0;
 }
 
 // Add a token to the list, resizing if necessary
 static int TokArray_append(TokArray* tokarr, Token token) {
     if (tokarr->size >= tokarr->capacity) {
-        Token* temp = malloc(sizeof(Token) * 2 * tokarr->capacity);
+        Token* temp = realloc(tokarr->arr, sizeof(Token) * 2 * tokarr->capacity);
         if (temp == NULL) {
             return 1;         
         }
 
         tokarr->capacity *= 2;
 
-        free(tokarr->arr);
         tokarr->arr = temp;
     }
 
     tokarr->arr[tokarr->size] = token;
-    tokarr->size++;
+    (tokarr->size)++;
 
     return 0;
 }
@@ -77,13 +79,30 @@ static TokType get_keyword_toktype(char* str) {
     return TOK_ERR;
 }
 
+// Get single character token type corresponding to a character, TOK_ERR if the character does not match a single character token
+static TokType get_char_toktype(char c) {
+    switch (c) {
+        case('('): return TOK_LPAREN;
+        case(')'): return TOK_RPAREN;
+
+        case('{'): return TOK_LBRACE;
+        case('}'): return TOK_RBRACE;
+
+        case(';'): return TOK_SEMI;
+
+        case('\0'): return TOK_EOF;
+    }
+
+    return TOK_ERR;
+}
+
+// Read source file at path, tokenize the file string, and put tokens into a dynamic array representing token list
 int get_token_list(TokArray* token_list, const char* path) {
     char* file_string = get_file_string(path);
 
     int idx = 0, row = 1, col = 1;
 
     while(file_string[idx]) {
-
         // If input starts with whitespace
         if (isspace(file_string[idx])) {
             if (file_string[idx] == '\n') {
@@ -102,36 +121,23 @@ int get_token_list(TokArray* token_list, const char* path) {
         int has_digit = 0, has_alpha = 0;
 
         Token cur_token = {.row = row, .col = col};
+        memset(cur_token.identifier, 0, TOKEN_IDENTIFIER_LENGTH);
 
-        if (file_string[idx] == '(') {
-            cur_token.type = TOK_LPAREN;
-        }
-        else if (file_string[idx] == ')') {
-            cur_token.type = TOK_RPAREN;
-        }
-        else if (file_string[idx] == '{') {
-            cur_token.type = TOK_LBRACE;
-        }
-        else if (file_string[idx] == '}') {
-            cur_token.type = TOK_RBRACE;
-        }
-        else if (file_string[idx] == ';') {
-            cur_token.type = TOK_SEMI;
-        }
+        is_identifier = get_char_toktype(file_string[idx]) == TOK_ERR;
+
+        if (!is_identifier) cur_token.type = get_char_toktype(file_string[idx]);
         
-        else {
-            is_identifier = 1;
-        }
-
-        // Check for invalid character
-        if (is_identifier && !(isalnum(file_string[idx]) || file_string[idx] == '_')) {
+        // Check for invalid character at start of identifier
+        else if (is_identifier && !(isalnum(file_string[idx]) || file_string[idx] == '_')) {
             cur_token.type = TOK_ERR;
             is_identifier = 0;
 
-            fprintf(stderr, "Unrecognized character\n");
+            fprintf(stderr, "Illegal character '%c' at start of identifier\n", file_string[idx]);
         }
 
         char text[TOKEN_IDENTIFIER_LENGTH];
+        memset(text, 0, TOKEN_IDENTIFIER_LENGTH);
+
         if (is_identifier) {
             int i;
 
@@ -143,8 +149,14 @@ int get_token_list(TokArray* token_list, const char* path) {
                 text[i - idx] = file_string[i];
             }
 
+            // Invalid identfier due to an illegal character inside identifier
+            if (!(isalnum(file_string[i]) || file_string[i] == '_' || file_string[i] == '\0' || isspace(file_string[i]) || get_char_toktype(file_string[i]) != TOK_ERR)) {
+                cur_token.type = TOK_ERR; 
+                fprintf(stderr, "Illegal character '%c' inside identifier\n", file_string[i]);
+            }
+
             // Integer constant
-            if (has_digit && !has_alpha) {
+            else if (has_digit && !has_alpha) {
                 char* endptr;
 
                 cur_token.type = TOK_CONST;
@@ -152,12 +164,12 @@ int get_token_list(TokArray* token_list, const char* path) {
             }
 
             // Then we have an identifier
-            else if (has_alpha && has_digit) {
-                // Invalid identifier
+            else {
+                // Invalid identifier due to starting with an integer
                 if (isdigit(text[0])) {
                     cur_token.type = TOK_ERR;
 
-                    fprintf(stderr, "Invalid identifier\n");
+                    fprintf(stderr, "Invalid identifier starting with digit\n");
                 }
 
                 // Valid identifier
@@ -172,16 +184,21 @@ int get_token_list(TokArray* token_list, const char* path) {
                 }
             }
 
-            idx = i;
+            col += i - idx;
+            idx = i - 1;
         }
 
         if (cur_token.type == TOK_ERR) {
             fprintf(stderr, "Row: %d, Col: %d\n", row, col);
+
+            free(file_string);
             return 1;
         }
 
         if (TokArray_append(token_list, cur_token)) {
             fprintf(stderr, "Insufficient memory\n");
+
+            free(file_string);
             return 2;
         }
 
@@ -189,13 +206,14 @@ int get_token_list(TokArray* token_list, const char* path) {
         col++;
     }
 
+    free(file_string);
+
     return 0;
 }
 
+// Print token list in a single line
 static void print_token_list(TokArray token_list) {
     for (int i = 0; i < token_list.size; i++) {
-        printf("Enum: %d ", token_list.arr[i].type);
-
         switch (token_list.arr[i].type) {
             case(TOK_CONST): printf("%d ", token_list.arr[i].value); break;
             case(TOK_IDENT): printf("%s ", token_list.arr[i].identifier); break;
@@ -217,13 +235,17 @@ static void print_token_list(TokArray token_list) {
     }
 }
 
-int main(void) {
-    TokArray list = TokArray_init();
+// Testing
+// int main(void) {
+//     TokArray list;
+    
+//     TokArray_init(&list);
 
-    get_token_list(&list, "test1.c");
+//     get_token_list(&list, "test1.c");
 
-    print_token_list(list);
-    free(list.arr);
+//     print_token_list(list);
+    
+//     free(list.arr);
 
-    return 0;
-}
+//     return 0;
+// }
