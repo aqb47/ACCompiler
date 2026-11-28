@@ -20,7 +20,7 @@ typedef enum {
 
     TOK_INT,
     TOK_VOID,
-    TOK_MAIN,
+    TOK_RETURN,
 
     TOK_SEMI,
 
@@ -53,5 +53,8 @@ typedef struct {
 //     free(list.arr);
 int get_token_list(TokArray* token_list, const char* path);
 int TokArray_init(TokArray* tokarr);
+
+// For testing
+void print_token_list(TokArray token_list);
 
 #endif
