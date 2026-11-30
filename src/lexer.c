@@ -209,6 +209,8 @@ int get_token_list(TokArray* token_list, const char* path) {
         }
     }
 
+    TokArray_append(token_list, (Token) {.type = TOK_EOF});
+
     free(file_string);
 
     return 0;
