@@ -37,9 +37,9 @@ typedef struct {
 } Function;
 
 typedef struct {
-    Function* functions;
+    Function* function;
 } Program;
 
-int get_ast(Program* program, TokArray* tokens);
+Program* get_ast(TokArray* tokens);
 
 #endif

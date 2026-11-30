@@ -44,6 +44,8 @@ typedef struct {
 
     int size;
     int capacity;
+
+    int pos; // Current index during traversal
 } TokArray;
 
 // How to use ->

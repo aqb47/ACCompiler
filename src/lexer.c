@@ -47,6 +47,8 @@ int TokArray_init(TokArray* tokarr) {
     tokarr->size = 0;
     tokarr->capacity = 1;
 
+    tokarr->pos = 0;
+
     return 0;
 }
 
