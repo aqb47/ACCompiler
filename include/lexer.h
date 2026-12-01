@@ -1,7 +1,6 @@
 #ifndef LEXER_H
 #define LEXER_H
 
-#include "lexer.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>

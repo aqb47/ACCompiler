@@ -1,8 +1,10 @@
 #ifndef PARSER_H
 #define PARSER_H
 
-#include "parser.h"
 #include "lexer.h"
+
+#include <stdio.h>
+#include <stdlib.h>
 
 typedef enum {
     EXP_CONST,
@@ -40,6 +42,23 @@ typedef struct {
     Function* function;
 } Program;
 
+// How to use ->
+//     TokArray list;
+//
+//     TokArray_init(&list);
+//     get_token_list(&list, "test.c");
+//
+//     Program* ast;
+//     ast = get_ast(&list);
+//     if (ast == NULL) {
+//         free(list.arr);
+//         return 1;
+//     }
+//
+//     free(list.arr);
+//     free_ast(ast);
 Program* get_ast(TokArray* tokens);
+void pretty_print(Program* program);
+void free_ast(Program* program);
 
 #endif

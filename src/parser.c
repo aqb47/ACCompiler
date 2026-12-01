@@ -1,9 +1,51 @@
 #include "../include/parser.h"
 #include "../include/lexer.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
+static const char* tok_name(TokType type);
+
 static TokType peek_token_type(TokArray* tokens);
 static Token consume_token(TokArray* tokens);
-static int expect_token(TokArray* tokens, TokType type);
+static int expect_token(TokArray* tokens, TokType want, Token* into);
+
+static Function* parse_function(TokArray* tokens);
+static Statement* parse_statement(TokArray* tokens);
+static Expression* parse_expression(TokArray* tokens);
+
+// Get string for token type
+const char* tok_name(TokType type) {
+    switch (type) {
+        case(TOK_CONST): return "constant";
+        case(TOK_EOF): return "EOF";
+        case(TOK_ERR): return "error";
+        case(TOK_IDENT): return "identifier";
+        case(TOK_INT): return "int";
+        case(TOK_LBRACE): return "'{'";
+        case(TOK_LPAREN): return "'('";
+        case(TOK_RBRACE): return "'}'";
+        case(TOK_RPAREN): return "')'";
+        case(TOK_RETURN): return "return";
+        case(TOK_SEMI): return "';'";
+        case(TOK_VOID): return "void";
+    }
+
+    return "unknown";
+}
+
+int expect_token(TokArray* tokens, TokType want, Token* into) {
+    Token token = consume_token(tokens);
+
+    if (token.type != want) {
+        if (token.type == TOK_EOF) fprintf(stderr, "Error: Expected token of type %s but reached end of file\n", tok_name(want));
+        else fprintf(stderr, "Error: Expected token of type %s but got %s\nRow: %d, Col: %d\n", tok_name(want), tok_name(token.type), token.row, token.col);
+        return 0;
+    }
+
+    if (into != NULL) *into = token;
+    return 1;
+}
 
 // Get token type at current position of token list without advancing
 TokType peek_token_type(TokArray* tokens) {
@@ -23,81 +65,67 @@ Token consume_token(TokArray* tokens) {
     return token;
 }
 
-// Consume current position token of token list and check if it matches with expected type. 0 means token type matches, 1 means token type does not match
-int expect_token(TokArray* tokens, TokType type) {
-    Token consumed = consume_token(tokens);
-
-    if (consumed.type == type) return 0;
-    else return 1;
-}
-
 Program* get_ast(TokArray* tokens) {
     // Allocate
     Program* program = malloc(sizeof(Program));
-    if (program == NULL) return NULL;
+    if (program == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for program\n");
 
-    // Expect a function
+        return NULL;
+    }
+
+    // Expect function
     Function* function = parse_function(tokens);
     if (function == NULL) {
         free(program);
         return NULL;
     }
 
-    // If tokens remain
-    if (tokens->pos < tokens->size - 1) {
-        free(program);
+    program->function = function;
+
+    // Expect EOF
+    if (!expect_token(tokens, TOK_EOF, NULL)) {
+        free_ast(program);
         return NULL;
     }
 
-    program->function = function;
     return program;
 }
 
 Function* parse_function(TokArray* tokens) {
     // Allocate
     Function* function = malloc(sizeof(Function));
-    if (function == NULL) return NULL;
+    if (function == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for function\n");
 
-    // Expect 'int'
-    Token token = consume_token(tokens);
-    if (token.type != TOK_INT) {
-        free(function);
         return NULL;
     }
 
-    // Expect function name as identifier
-    token = consume_token(tokens);
-    if (token.type != TOK_IDENT) {
-        free(function);
-        return NULL;
+    // Expect 'int', identifier, '(', void, ')', '{'
+    Token name_token;
+    if (!expect_token(tokens, TOK_INT, NULL) ||
+        !expect_token(tokens, TOK_IDENT, &name_token) ||
+        !expect_token(tokens, TOK_LPAREN, NULL) ||
+        !expect_token(tokens, TOK_VOID, NULL) ||
+        !expect_token(tokens, TOK_RPAREN, NULL) ||
+        !expect_token(tokens, TOK_LBRACE, NULL)) {
+            free(function);
+            return NULL;
     }
 
-    strncpy(function->name, token.identifier, TOKEN_IDENTIFIER_LENGTH);
-
-    // Expect '('
-    token = consume_token(tokens);
-    if (token.type != TOK_LPAREN) {
-        free(function);
-        return NULL;
-    }
-
-    // Expect 'void'
-    token = consume_token(tokens);
-    if (token.type != TOK_VOID) {
-        free(function);
-        return NULL;
-    }
-
-    // Expect ')'
-    token = consume_token(tokens);
-    if (token.type != TOK_RPAREN) {
-        free(function);
-        return NULL;
-    }
+    strncpy(function->name, name_token.identifier, TOKEN_IDENTIFIER_LENGTH);
     
     // Expect a statement
     Statement* statement = parse_statement(tokens);
     if (statement == NULL) {
+        free(function);
+        return NULL;
+    }
+
+    // Expect '}'
+    if (!expect_token(tokens, TOK_RBRACE, NULL)) {
+        free(statement->ret.value);
+        free(statement);
         free(function);
         return NULL;
     }
@@ -109,11 +137,14 @@ Function* parse_function(TokArray* tokens) {
 Statement* parse_statement(TokArray* tokens) {
     // Allocate
     Statement* statement = malloc(sizeof(Statement));
-    if (statement == NULL) return NULL;
+    if (statement == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for statement\n");
+        
+        return NULL;
+    }
 
     // Expect 'return'
-    Token token = consume_token(tokens);
-    if (token.type != TOK_RETURN) {
+    if (!expect_token(tokens, TOK_RETURN, NULL)) {
         free(statement);
         return NULL;
     }
@@ -126,10 +157,9 @@ Statement* parse_statement(TokArray* tokens) {
     }
 
     // Expect ';'
-    token = consume_token(tokens);
-    if (token.type != TOK_SEMI) {
-        free(statement);
+    if (!expect_token(tokens, TOK_SEMI, NULL)) {
         free(exp);
+        free(statement);
         return NULL;
     }
 
@@ -141,16 +171,37 @@ Statement* parse_statement(TokArray* tokens) {
 Expression* parse_expression(TokArray* tokens) {
     // Allocate
     Expression* exp = malloc(sizeof(Expression));
-    if (exp == NULL) return NULL;
+    if (exp == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for expression\n");
+        return NULL;
+    }
     
     // Expect a constant
-    Token token = consume_token(tokens);
-    if (token.type != TOK_CONST) {
+    Token constant_token;
+    if (!expect_token(tokens, TOK_CONST, &constant_token)) {
         free(exp);
         return NULL;
     }
 
     exp->type = EXP_CONST;
-    exp->constant = token.value;
+    exp->constant = constant_token.value;
     return exp;
+}
+
+void free_ast(Program* program) {
+    free(program->function->body->ret.value);
+    free(program->function->body);
+    free(program->function);
+    free(program);
+}
+
+void pretty_print(Program* program) {
+    printf("Program(\n");
+    printf("    Function(\n");
+    printf("        name='%s'\n", program->function->name);
+    printf("        body=Return(\n");
+    printf("            Constant(%d)\n", program->function->body->ret.value->constant);
+    printf("        )\n");
+    printf("    )\n");
+    printf(")\n");
 }
