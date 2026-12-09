@@ -67,8 +67,8 @@ typedef struct {
 
     union {
         struct {
-            Operand* src;
-            Operand* dst;
+            Operand src;
+            Operand dst;
         } Mov;
     };
 } Instruction;
@@ -101,13 +101,27 @@ typedef struct {
 //         return 1;
 //     }
 //
+//     AsmProgram* asm_ast;
+//     asm_ast = get_asm_ast(ast);
+//     if (asm_ast == NULL) {
+//         free(list.arr);
+//         free_ast(ast);
+//         return 2;
+//     }
+//
+//     emit_assembly(asm_ast, "test.s");         
+//
 //     free(list.arr);
 //     free_ast(ast);
+//     free_asm_ast(asm_ast); 
+
 Program* get_ast(TokArray* tokens);
 void pretty_print(Program* program);
 void free_ast(Program* program);
 
 AsmProgram* get_asm_ast(Program* c_ast);
 void free_asm_ast(AsmProgram* program);
+
+void emit_assembly(AsmProgram* program, const char* path);
 
 #endif

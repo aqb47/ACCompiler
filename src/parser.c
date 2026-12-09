@@ -16,7 +16,11 @@ static Expression* parse_expression(TokArray* tokens);
 
 static AsmFunction* get_asm_function(Function* c_function);
 static int get_instructions(InstructionArray* instructions, Statement* c_statement);
-static Operand* get_operand(Expression* c_expression);
+static Operand get_operand(Expression* c_expression);
+
+static void emit_function(AsmFunction* function, FILE* file);
+static void emit_instruction(Instruction instruction, FILE* file);
+static void emit_operand(Operand operand, FILE* file);
 
 // Initialize dynamic instructions array
 int InstructionArray_init(InstructionArray* instructions) {
@@ -254,13 +258,10 @@ int get_instructions(InstructionArray* instructions, Statement* c_statement) {
     // Generate instruction based on statement type
     switch (c_statement->type) {
         case(STATEMENT_RETURN):
-            Operand* src = get_operand(c_statement->ret.value);
-            if (src == NULL) {
-                free(instructions->arr);
-                return 2;
-            }
+            Operand src = get_operand(c_statement->ret.value);
+            Operand dst = (Operand) {.type = OP_REG};
 
-            if (InstructionArray_append(instructions, (Instruction) {.type = INSTRUCTION_MOV, .Mov.src = src, .Mov.dst = NULL}) || 
+            if (InstructionArray_append(instructions, (Instruction) {.type = INSTRUCTION_MOV, .Mov.src = src, .Mov.dst = dst}) ||
                 InstructionArray_append(instructions, (Instruction) {.type = INSTRUCTION_RET})) {
                 fprintf(stderr, "Error: Could not add instruction to asm instruction list\n");
 
@@ -292,19 +293,14 @@ Expression* parse_expression(TokArray* tokens) {
     return exp;
 }
 
-Operand* get_operand(Expression* c_expression) {
-    // Allocate
-    Operand* operand = malloc(sizeof(Operand));
-    if (operand == NULL) {
-        fprintf(stderr, "Error: Could not allocate memory for operand\n");
-        return NULL;
-    }
+Operand get_operand(Expression* c_expression) {
+    Operand operand;
 
     // Generate operand based on expression type
     switch(c_expression->type) {
         case(EXP_CONST):
-            operand->type = OP_IMM;
-            operand->val = c_expression->constant;
+            operand.type = OP_IMM;
+            operand.val = c_expression->constant;
     }
 
     return operand;
@@ -313,6 +309,12 @@ Operand* get_operand(Expression* c_expression) {
 void free_ast(Program* program) {
     free(program->function->body->ret.value);
     free(program->function->body);
+    free(program->function);
+    free(program);
+}
+
+void free_asm_ast(AsmProgram* program) {
+    free(program->function->instructions.arr);
     free(program->function);
     free(program);
 }
@@ -326,4 +328,58 @@ void pretty_print(Program* program) {
     printf("        )\n");
     printf("    )\n");
     printf(")\n");
+}
+
+void emit_assembly(AsmProgram* program, const char* path) {
+    // Open file
+    FILE* file = fopen(path, "w");
+    if (file == NULL) {
+        fprintf(stderr, "Error: Could not open '.s' file\n");
+    }
+
+    // Emit function definition
+    emit_function(program->function, file);
+
+    // This is to prevent an executable stack (on linux)
+    fprintf(file, "\n.section .note.GNU-stack,\"\", @progbits\n");
+
+    // Close file
+    fclose(file);
+
+    return;
+}
+
+void emit_function(AsmFunction* function, FILE* file) {
+    fprintf(file, "\t.globl %s\n", function->name);
+    fprintf(file, "%s:\n", function->name);
+    
+    for (int i = 0; i < function->instructions.size; i++) {
+        fprintf(file, "\t");
+        emit_instruction(function->instructions.arr[i], file);
+        fprintf(file, "\n");
+    }
+}
+
+void emit_instruction(Instruction instruction, FILE* file) {
+    switch(instruction.type) {
+        case(INSTRUCTION_MOV):
+            fprintf(file, "movl "); emit_operand(instruction.Mov.src, file); fprintf(file, ", "); emit_operand(instruction.Mov.dst, file);
+            break;
+
+        case(INSTRUCTION_RET):
+            fprintf(file, "ret");
+            break;
+    }
+}
+
+void emit_operand(Operand operand, FILE* file) {
+    switch(operand.type) {
+        case(OP_IMM):
+            fprintf(file, "$%d", operand.val);
+            break;
+
+        case(OP_REG):
+            fprintf(file, "%%eax");
+            break;
+    }
 }
