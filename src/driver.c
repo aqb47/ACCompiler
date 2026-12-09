@@ -7,6 +7,8 @@
 
 #include "../include/lexer.h"
 #include "../include/parser.h"
+#include "../include/asm.h"
+#include "../include/emit.h"
 
 static int is_option(char* str) {
     return str[0] == '-' && str[1] == '-';
@@ -20,11 +22,11 @@ static char* with_ext(char* path, char* ext) {
     char* slash = strrchr(path, '/');
     char* dot = strrchr(path, '.');
 
-    // Last dot is in a folder name
-    if (dot - slash < 0) return out;
-
     // No extension
     if (dot == NULL) return out;
+
+    // Last dot is in a folder name
+    if (slash != NULL && dot < slash) return out;
 
     len = strlen(path) - strlen(dot) + strlen(ext);
     
@@ -76,6 +78,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Since we're using 'goto' for cleanup
+    int return_code = 0;
+
     // Paths
     char* preprocess_path = with_ext(argv[1], ".i");
     char* asm_path = with_ext(argv[1], ".s");
@@ -83,13 +88,10 @@ int main(int argc, char* argv[]) {
 
     // Check if paths are valid
     if (preprocess_path == NULL || asm_path == NULL || exe_path == NULL) {
-        fprintf(stderr, "Error: File %s does not exist\n", argv[0]);
+        fprintf(stderr, "Error: File '%s' does not exist\n", argv[1]);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 2;
+        return_code = 2;
+        goto cleanup;
     }
 
     // gcc commands
@@ -104,43 +106,42 @@ int main(int argc, char* argv[]) {
         if (strcmp(argv[2], "--lex") == 0) lex = 1;
         else if (strcmp(argv[2], "--parse") == 0) parse = 1;
         else if (strcmp(argv[2], "--codegen") == 0) codegen = 1;
-        else if (strcmp(argv[2], "--S") == 0) assemble = 1;
         else {
             fprintf(stderr, "Error: Unrecognized option %s\n", argv[2]);
 
-            return 3;
+            return_code = 3;
+            goto cleanup;
         }
     }
+
+    // -S
+    if (argc > 2 && strcmp(argv[2], "-S") == 0) assemble = 1;
 
     // 1. Preprocess (creates '.i' file)
     int preprocess_exit_code = run(preprocess_command);
 
     if (preprocess_exit_code != 0) {
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 4;
+        return_code = 4;
+        goto cleanup;
     }
 
     // 2. Compile (creates '.s' file)
 
     // Generate token list
     TokArray list;
-    TokArray_init(&list);
-    get_token_list(&list, preprocess_path);
+    if (TokArray_init(&list) || get_token_list(&list, preprocess_path)) {
+        return_code = 5;
+        goto cleanup;
+    }
 
+    // No need for the '.i' file anymore
     unlink(preprocess_path);
 
     // For stopping after lexing
     if (lex) {
         free(list.arr);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 0;
+        goto cleanup;
     }
 
     // Generate abstract syntax tree (AST)
@@ -149,10 +150,8 @@ int main(int argc, char* argv[]) {
     if (ast == NULL) {
         free(list.arr);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-        return 5;
+        return_code = 5;
+        goto cleanup;
     }
 
     // For stopping after parsing
@@ -160,11 +159,7 @@ int main(int argc, char* argv[]) {
         free(list.arr);
         free_ast(ast);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 0; 
+        goto cleanup;
     } 
 
     // Generate assembly AST
@@ -174,10 +169,8 @@ int main(int argc, char* argv[]) {
         free(list.arr);
         free_ast(ast);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-        return 6;
+        return_code = 6;
+        goto cleanup;
     }
 
     // For stopping after code generation
@@ -186,11 +179,7 @@ int main(int argc, char* argv[]) {
         free_ast(ast);
         free_asm_ast(asm_ast);
 
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 0; 
+        goto cleanup;
     } 
 
     // Emit assembly code
@@ -201,29 +190,21 @@ int main(int argc, char* argv[]) {
     free_asm_ast(asm_ast);
 
     // For stopping after making .s file
-    if (assemble) {
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 0; 
-    }
+    if (assemble) goto cleanup;
 
     // 3. Assemble and link (creates executable)
     int asm_return_code = run(asm_command);
     unlink(asm_path);
 
     if (asm_return_code != 0) {
-        free(preprocess_path);
-        free(asm_path);
-        free(exe_path);
-
-        return 7;
+        return_code = 7;
+        goto cleanup;
     }
 
+    cleanup:
     free(preprocess_path);
     free(asm_path);
     free(exe_path);
 
-    return 0;
+    return return_code;
 }

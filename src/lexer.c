@@ -22,6 +22,10 @@ static char* get_file_string(const char* path) {
     rewind(file);
 
     char* buf = malloc(sizeof(char) * (size + 1));
+    if (buf == NULL) {
+        fclose(file);
+        return NULL;
+    }
 
     int read = fread(buf, 1, size, file);
     if (read != size) {

@@ -1,0 +1,63 @@
+#include "../include/emit.h"
+#include "../include/asm.h"
+
+#include <stdio.h>
+
+static void emit_function(AsmFunction* function, FILE* file);
+static void emit_instruction(Instruction instruction, FILE* file);
+static void emit_operand(Operand operand, FILE* file);
+
+void emit_assembly(AsmProgram* program, const char* path) {
+    // Open file
+    FILE* file = fopen(path, "w");
+    if (file == NULL) {
+        fprintf(stderr, "Error: Could not open '.s' file\n");
+        return;
+    }
+
+    // Emit function definition
+    emit_function(program->function, file);
+
+    // This is to prevent an executable stack (on linux)
+    fprintf(file, "\n.section .note.GNU-stack,\"\",@progbits\n");
+
+    // Close file
+    fclose(file);
+
+    return;
+}
+
+static void emit_function(AsmFunction* function, FILE* file) {
+    fprintf(file, "\t.globl %s\n", function->name);
+    fprintf(file, "%s:\n", function->name);
+    
+    for (int i = 0; i < function->instructions.size; i++) {
+        fprintf(file, "\t");
+        emit_instruction(function->instructions.arr[i], file);
+        fprintf(file, "\n");
+    }
+}
+
+static void emit_instruction(Instruction instruction, FILE* file) {
+    switch(instruction.type) {
+        case(INSTRUCTION_MOV):
+            fprintf(file, "movl "); emit_operand(instruction.Mov.src, file); fprintf(file, ", "); emit_operand(instruction.Mov.dst, file);
+            break;
+
+        case(INSTRUCTION_RET):
+            fprintf(file, "ret");
+            break;
+    }
+}
+
+static void emit_operand(Operand operand, FILE* file) {
+    switch(operand.type) {
+        case(OP_IMM):
+            fprintf(file, "$%d", operand.val);
+            break;
+
+        case(OP_REG):
+            fprintf(file, "%%eax");
+            break;
+    }
+}
