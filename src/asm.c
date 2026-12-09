@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// Prototypes
 static int InstructionArray_init(InstructionArray* instructions);
 static int InstructionArray_append(InstructionArray* instructions, Instruction instruction);
 
