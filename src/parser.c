@@ -29,6 +29,9 @@ static const char* tok_name(TokType type) {
         case(TOK_RETURN): return "return";
         case(TOK_SEMI): return "';'";
         case(TOK_VOID): return "void";
+        case(TOK_HYPHEN): return "-";
+        case(TOK_TILDE): return "~";
+        case(TOK_DECREMENT): return "--";
     }
 
     return "unknown";

@@ -9,4 +9,4 @@ Build the compiler on GNU/Linux with GCC and GNU Make:
 make
 ```
 
-This compiles every C source in `src/` (including `driver.c`) into `accompiler`.
+This compiles every C source in `src/` (including `driver.c`) into `ac`.

@@ -93,6 +93,9 @@ static TokType get_char_toktype(char c) {
         case('{'): return TOK_LBRACE;
         case('}'): return TOK_RBRACE;
 
+        case('-'): return TOK_HYPHEN;
+        case('~'): return TOK_TILDE;
+
         case(';'): return TOK_SEMI;
 
         case('\0'): return TOK_EOF;
@@ -136,6 +139,16 @@ int get_token_list(TokArray* token_list, const char* path) {
         if (!is_identifier) { 
             cur_token.type = get_char_toktype(file_string[idx]);
             
+            // In case of a single hyphen (-), another hyphen as the next character would indicate a decrement operator (--)
+            if (cur_token.type == TOK_HYPHEN) {
+                if (get_char_toktype(file_string[idx + 1]) == TOK_HYPHEN) {
+                    cur_token.type = TOK_DECREMENT;
+                    
+                    idx++;
+                    col++;
+                }
+            }
+
             idx++;
             col++;
         }
@@ -238,6 +251,10 @@ void print_token_list(TokArray token_list) {
             case(TOK_RBRACE): printf("} "); break;
             case(TOK_RPAREN): printf(") "); break;
             
+            case(TOK_HYPHEN): printf("- "); break;
+            case(TOK_TILDE): printf("~ "); break;
+            case(TOK_DECREMENT): printf("-- "); break;
+
             case(TOK_SEMI): printf("; "); break;
             
             case(TOK_ERR): printf("ERR "); break;

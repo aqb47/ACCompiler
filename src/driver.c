@@ -73,49 +73,57 @@ int run(char* command[]) {
 }
 
 int main(int argc, char* argv[]) {
-    if (argc < 2) {
-        fprintf(stderr, "Error: Usage: %s file.c --option\n", argv[0]);
-        return 1;
-    }
-
     // Since we're using 'goto' for cleanup
     int return_code = 0;
 
+    char* input_path = NULL;
+    int lex = 0, parse = 0, codegen = 0, assemble = 0;
+
+    // Go through all arguments
+    for (int idx = 1; idx < argc; idx++) {
+        // Check for options
+        if (strcmp(argv[idx], "--lex") == 0) lex = 1;
+        else if (strcmp(argv[idx], "--parse") == 0) parse = 1;
+        else if (strcmp(argv[idx], "--codegen") == 0) codegen = 1;
+        else if (strcmp(argv[idx], "-S") == 0) assemble = 1;
+        else if (is_option(argv[idx])) {
+            fprintf(stderr, "Error: Unrecognized option %s\n", argv[idx]);
+            return 3;
+        }
+        
+        // Get file path
+        else if (input_path == NULL) input_path = argv[idx];
+
+        // If we already have it
+        else {
+            fprintf(stderr, "Error: Unexpected argument %s\n", argv[idx]);
+            return 1;
+        }
+    }
+
+    if (input_path == NULL) {
+        fprintf(stderr, "Error: Usage: %s [--option] file.c\n", argv[0]);
+        return 1;
+    }
+
     // Paths
-    char* preprocess_path = with_ext(argv[1], ".i");
-    char* asm_path = with_ext(argv[1], ".s");
-    char* exe_path = with_ext(argv[1], "");
+    char* preprocess_path = with_ext(input_path, ".i");
+    char* asm_path = with_ext(input_path, ".s");
+    char* exe_path = with_ext(input_path, "");
 
     // Check if paths are valid
     if (preprocess_path == NULL || asm_path == NULL || exe_path == NULL) {
-        fprintf(stderr, "Error: File '%s' does not exist\n", argv[1]);
+        fprintf(stderr, "Error: File '%s' does not exist\n", input_path);
 
         return_code = 2;
         goto cleanup;
     }
 
     // gcc commands
-    char* preprocess_command[] = {"gcc", "-E", "-P", argv[1], "-o", preprocess_path, NULL};
+    char* preprocess_command[] = {
+        "gcc", "-E", "-P", input_path, "-o", preprocess_path, NULL
+    };
     char* asm_command[] = {"gcc", asm_path, "-o", exe_path, NULL};
-
-    // Options for now
-    int lex = 0, parse = 0, codegen = 0, assemble = 0;
-
-    // --lex / --parse / --codegen
-    if (argc > 2 && is_option(argv[2])) {
-        if (strcmp(argv[2], "--lex") == 0) lex = 1;
-        else if (strcmp(argv[2], "--parse") == 0) parse = 1;
-        else if (strcmp(argv[2], "--codegen") == 0) codegen = 1;
-        else {
-            fprintf(stderr, "Error: Unrecognized option %s\n", argv[2]);
-
-            return_code = 3;
-            goto cleanup;
-        }
-    }
-
-    // -S
-    if (argc > 2 && strcmp(argv[2], "-S") == 0) assemble = 1;
 
     // 1. Preprocess (creates '.i' file)
     int preprocess_exit_code = run(preprocess_command);
@@ -130,6 +138,8 @@ int main(int argc, char* argv[]) {
     // Generate token list
     TokArray list;
     if (TokArray_init(&list) || get_token_list(&list, preprocess_path)) {
+        unlink(preprocess_path);
+
         return_code = 5;
         goto cleanup;
     }
@@ -139,6 +149,7 @@ int main(int argc, char* argv[]) {
 
     // For stopping after lexing
     if (lex) {
+        // print_token_list(list);
         free(list.arr);
 
         goto cleanup;

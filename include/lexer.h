@@ -17,6 +17,10 @@ typedef enum {
     TOK_LBRACE,
     TOK_RBRACE,
 
+    TOK_HYPHEN, 
+    TOK_TILDE, // ~
+    TOK_DECREMENT, // --
+
     TOK_INT,
     TOK_VOID,
     TOK_RETURN,
