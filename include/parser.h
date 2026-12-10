@@ -7,18 +7,32 @@
 #include <stdlib.h>
 
 // Data structures for C AST
+typedef struct Expression Expression;
+typedef struct Unop Unop;
+
 typedef enum {
     EXP_CONST,
-    EXP_VAR
+    EXP_UNOP
 } ExpressionType;
 
-typedef struct {
+struct Expression {
     ExpressionType type;
     
     union {
         int constant;
+        Unop* unop;
     };
-} Expression;
+};
+
+typedef enum {
+    UNOP_COMPLEMENT,
+    UNOP_NEGATE
+} UnopType;
+
+struct Unop {
+    UnopType type;
+    Expression* value;
+};
 
 typedef enum {
     STATEMENT_RETURN

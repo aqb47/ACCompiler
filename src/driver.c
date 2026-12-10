@@ -77,7 +77,9 @@ int main(int argc, char* argv[]) {
     int return_code = 0;
 
     char* input_path = NULL;
-    int lex = 0, parse = 0, codegen = 0, assemble = 0;
+
+    // Options
+    int lex = 0, parse = 0, codegen = 0, assemble = 0, print = 0;
 
     // Go through all arguments
     for (int idx = 1; idx < argc; idx++) {
@@ -85,6 +87,7 @@ int main(int argc, char* argv[]) {
         if (strcmp(argv[idx], "--lex") == 0) lex = 1;
         else if (strcmp(argv[idx], "--parse") == 0) parse = 1;
         else if (strcmp(argv[idx], "--codegen") == 0) codegen = 1;
+        else if (strcmp(argv[idx], "--print") == 0) print = 1;
         else if (strcmp(argv[idx], "-S") == 0) assemble = 1;
         else if (is_option(argv[idx])) {
             fprintf(stderr, "Error: Unrecognized option %s\n", argv[idx]);
@@ -149,7 +152,8 @@ int main(int argc, char* argv[]) {
 
     // For stopping after lexing
     if (lex) {
-        // print_token_list(list);
+        if (print) print_token_list(list);
+        
         free(list.arr);
 
         goto cleanup;
@@ -167,6 +171,8 @@ int main(int argc, char* argv[]) {
 
     // For stopping after parsing
     if (parse) {
+        if (print) pretty_print(ast);
+        
         free(list.arr);
         free_ast(ast);
 

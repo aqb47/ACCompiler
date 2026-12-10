@@ -13,6 +13,12 @@ static int expect_token(TokArray* tokens, TokType want, Token* into);
 static Function* parse_function(TokArray* tokens);
 static Statement* parse_statement(TokArray* tokens);
 static Expression* parse_expression(TokArray* tokens);
+static Unop* parse_unop(TokArray* tokens);
+
+static void free_expression(Expression* exp);
+
+static void pretty_print_expression(Expression* exp);
+static void pretty_print_unop(Unop* unop);
 
 // Get string for token type
 static const char* tok_name(TokType type) {
@@ -176,35 +182,139 @@ static Expression* parse_expression(TokArray* tokens) {
     Expression* exp = malloc(sizeof(Expression));
     if (exp == NULL) {
         fprintf(stderr, "Error: Could not allocate memory for expression\n");
+        
         return NULL;
     }
+
+    // Peek
+    TokType next = peek_token_type(tokens);
     
-    // Expect a constant
-    Token constant_token;
-    if (!expect_token(tokens, TOK_CONST, &constant_token)) {
+    // Parse based on type
+    if (next == TOK_CONST) {
+        exp->type = EXP_CONST;
+        exp->constant = consume_token(tokens).value;
+
+        return exp;
+    }
+    else if (next == TOK_HYPHEN || next == TOK_TILDE) {
+        // Expect unary operation
+        exp->type = EXP_UNOP;
+        exp->unop = parse_unop(tokens);
+        if (exp->unop == NULL) {
+            free(exp);
+            return NULL;
+        }
+
+        return exp;
+    }
+    else if (next == TOK_LPAREN) {
+        consume_token(tokens);
+
+        // Expect an inner expression
+        free(exp);
+        exp = parse_expression(tokens);
+        if (exp == NULL) {
+            return NULL;
+        }
+
+        // Expect ')'
+        if (!expect_token(tokens, TOK_RPAREN, NULL)) {
+            free(exp);
+            return NULL;
+        }
+
+        return exp;
+    }
+    else {
+        fprintf(stderr, "Error: Malformed expression\n");
+
         free(exp);
         return NULL;
     }
+}
 
-    exp->type = EXP_CONST;
-    exp->constant = constant_token.value;
-    return exp;
+static Unop* parse_unop(TokArray* tokens) {
+    // Allocate 
+    Unop* unop = malloc(sizeof(Unop));
+    if (unop == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for unary operation\n");
+        
+        return NULL;
+    }
+
+    // Get unop type
+    Token unop_token = consume_token(tokens);
+
+    switch(unop_token.type) {
+        case(TOK_HYPHEN): unop->type = UNOP_NEGATE; break;
+        case(TOK_TILDE): unop->type = UNOP_COMPLEMENT; break;
+
+        default:
+            fprintf(stderr, "Error: Unrecognized unary operation\n");
+            
+            free(unop);
+            return NULL;
+    }
+
+    // Expect expression
+    Expression* exp = parse_expression(tokens);
+    if (exp == NULL) {
+        free(unop);
+        return NULL;
+    }
+
+    unop->value = exp;
+
+    return unop;
+}
+
+static void free_expression(Expression* exp) {
+    if (exp->type == EXP_CONST) {
+        free(exp);
+    }
+    else if (exp->type == EXP_UNOP) {
+        free_expression(exp->unop->value);
+        free(exp->unop);
+        free(exp);
+    }
 }
 
 void free_ast(Program* program) {
-    free(program->function->body->ret.value);
+    free_expression(program->function->body->ret.value);
     free(program->function->body);
     free(program->function);
     free(program);
 }
 
+static void pretty_print_unop(Unop* unop) {
+    switch(unop->type) {
+        case(UNOP_COMPLEMENT):
+            printf("Complement("); break;
+        case(UNOP_NEGATE):
+            printf("Negate("); break;
+    }
+
+    pretty_print_expression(unop->value);
+
+    printf(")");
+}
+
+static void pretty_print_expression(Expression* exp) {
+    switch(exp->type) {
+        case(EXP_CONST):
+            printf("Constant(%d)", exp->constant); break;
+        case(EXP_UNOP):
+            pretty_print_unop(exp->unop); break;
+    }
+}
+
 void pretty_print(Program* program) {
     printf("Program(\n");
-    printf("    Function(\n");
-    printf("        name='%s'\n", program->function->name);
-    printf("        body=Return(\n");
-    printf("            Constant(%d)\n", program->function->body->ret.value->constant);
-    printf("        )\n");
-    printf("    )\n");
+    printf("\tFunction(\n");
+    printf("\t\tname='%s'\n", program->function->name);
+    printf("\t\tbody=Return(\n");
+    printf("\t\t\t"); pretty_print_expression(program->function->body->ret.value); printf("\n");
+    printf("\t\t)\n");
+    printf("\t)\n");
     printf(")\n");
 }
