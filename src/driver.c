@@ -7,6 +7,7 @@
 
 #include "../include/lexer.h"
 #include "../include/parser.h"
+#include "../include/tac.h"
 #include "../include/asm.h"
 #include "../include/emit.h"
 
@@ -79,7 +80,7 @@ int main(int argc, char* argv[]) {
     char* input_path = NULL;
 
     // Options
-    int lex = 0, parse = 0, codegen = 0, assemble = 0, print = 0;
+    int lex = 0, parse = 0, codegen = 0, tac = 0, assemble = 0, print = 0;
 
     // Go through all arguments
     for (int idx = 1; idx < argc; idx++) {
@@ -87,6 +88,7 @@ int main(int argc, char* argv[]) {
         if (strcmp(argv[idx], "--lex") == 0) lex = 1;
         else if (strcmp(argv[idx], "--parse") == 0) parse = 1;
         else if (strcmp(argv[idx], "--codegen") == 0) codegen = 1;
+        else if (strcmp(argv[idx], "--tac") == 0) tac = 1;
         else if (strcmp(argv[idx], "--print") == 0) print = 1;
         else if (strcmp(argv[idx], "-S") == 0) assemble = 1;
         else if (is_option(argv[idx])) {
@@ -179,10 +181,10 @@ int main(int argc, char* argv[]) {
         goto cleanup;
     } 
 
-    // Generate assembly AST
-    AsmProgram* asm_ast;
-    asm_ast = get_asm_ast(ast);
-    if (asm_ast == NULL) {
+    // Generate TAC AST (intermediate representation)
+    TacProgram* tac_ast;
+    tac_ast = get_tac_ast(ast);
+    if (tac_ast == NULL) {
         free(list.arr);
         free_ast(ast);
 
@@ -190,10 +192,34 @@ int main(int argc, char* argv[]) {
         goto cleanup;
     }
 
+    // For stopping after TAC generation
+    if (tac) {
+        if (print) pretty_print_tac(tac_ast);
+
+        free(list.arr);
+        free_ast(ast);
+        free_tac_ast(tac_ast);
+
+        goto cleanup;
+    }
+
+    // Generate assembly AST
+    AsmProgram* asm_ast;
+    asm_ast = get_asm_ast(ast);
+    if (asm_ast == NULL) {
+        free(list.arr);
+        free_ast(ast);
+        free_tac_ast(tac_ast);
+
+        return_code = 7;
+        goto cleanup;
+    }
+
     // For stopping after code generation
     if (codegen) {
         free(list.arr);
         free_ast(ast);
+        free_tac_ast(tac_ast);
         free_asm_ast(asm_ast);
 
         goto cleanup;
@@ -204,6 +230,7 @@ int main(int argc, char* argv[]) {
 
     free(list.arr);
     free_ast(ast);
+    free_tac_ast(tac_ast);
     free_asm_ast(asm_ast);
 
     // For stopping after making .s file
@@ -214,7 +241,7 @@ int main(int argc, char* argv[]) {
     unlink(asm_path);
 
     if (asm_return_code != 0) {
-        return_code = 7;
+        return_code = 8;
         goto cleanup;
     }
 

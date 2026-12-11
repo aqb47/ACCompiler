@@ -61,6 +61,7 @@ typedef struct {
 } TacProgram;
 
 TacProgram* get_tac_ast(Program* c_ast);
+void pretty_print_tac(TacProgram* program);
 void free_tac_ast(TacProgram* program);
 
 #endif

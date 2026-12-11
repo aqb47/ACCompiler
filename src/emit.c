@@ -5,7 +5,7 @@
 
 static void emit_function(AsmFunction* function, FILE* file);
 static void emit_instruction(AsmInstruction instruction, FILE* file);
-static void emit_operand(Operand operand, FILE* file);
+static void emit_operand(AsmOperand operand, FILE* file);
 
 void emit_assembly(AsmProgram* program, const char* path) {
     // Open file
@@ -50,7 +50,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
     }
 }
 
-static void emit_operand(Operand operand, FILE* file) {
+static void emit_operand(AsmOperand operand, FILE* file) {
     switch(operand.type) {
         case(OP_IMM):
             fprintf(file, "$%d", operand.val);
