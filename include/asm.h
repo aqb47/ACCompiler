@@ -10,41 +10,41 @@
 typedef enum {
     OP_IMM,
     OP_REG
-} OperandType;
+} AsmOperandType;
 
 typedef enum {
     INSTRUCTION_MOV,
     INSTRUCTION_RET
-} InstructionType;
+} AsmInstructionType;
 
 typedef struct {
-    OperandType type;
+    AsmOperandType type;
 
     union {
         int val;
     };
-} Operand;
+} AsmOperand;
 
 typedef struct {
-    InstructionType type;
+    AsmInstructionType type;
 
     union {
         struct {
-            Operand src;
-            Operand dst;
+            AsmOperand src;
+            AsmOperand dst;
         } Mov;
     };
-} Instruction;
+} AsmInstruction;
 
 typedef struct {
-    Instruction* arr;
+    AsmInstruction* arr;
     int size;
     int capacity;
-} InstructionArray;
+} AsmInstructionArray;
 
 typedef struct {
     char name[TOKEN_IDENTIFIER_LENGTH];
-    InstructionArray instructions;
+    AsmInstructionArray instructions;
 } AsmFunction;
 
 typedef struct {

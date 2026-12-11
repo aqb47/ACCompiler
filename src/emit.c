@@ -4,7 +4,7 @@
 #include <stdio.h>
 
 static void emit_function(AsmFunction* function, FILE* file);
-static void emit_instruction(Instruction instruction, FILE* file);
+static void emit_instruction(AsmInstruction instruction, FILE* file);
 static void emit_operand(Operand operand, FILE* file);
 
 void emit_assembly(AsmProgram* program, const char* path) {
@@ -38,7 +38,7 @@ static void emit_function(AsmFunction* function, FILE* file) {
     }
 }
 
-static void emit_instruction(Instruction instruction, FILE* file) {
+static void emit_instruction(AsmInstruction instruction, FILE* file) {
     switch(instruction.type) {
         case(INSTRUCTION_MOV):
             fprintf(file, "movl "); emit_operand(instruction.Mov.src, file); fprintf(file, ", "); emit_operand(instruction.Mov.dst, file);

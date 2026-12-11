@@ -5,16 +5,16 @@
 #include <stdlib.h>
 
 // Prototypes
-static int InstructionArray_init(InstructionArray* instructions);
-static int InstructionArray_append(InstructionArray* instructions, Instruction instruction);
+static int AsmInstructionArray_init(AsmInstructionArray* instructions);
+static int AsmInstructionArray_append(AsmInstructionArray* instructions, AsmInstruction instruction);
 
 static AsmFunction* get_asm_function(Function* c_function);
-static int get_instructions(InstructionArray* instructions, Statement* c_statement);
-static Operand get_operand(Expression* c_expression);
+static int get_asm_instructions(AsmInstructionArray* instructions, Statement* c_statement);
+static AsmOperand get_asm_operand(Expression* c_expression);
 
 // Initialize dynamic instructions array
-static int InstructionArray_init(InstructionArray* instructions) {
-    instructions->arr = malloc(sizeof(Instruction));
+static int AsmInstructionArray_init(AsmInstructionArray* instructions) {
+    instructions->arr = malloc(sizeof(AsmInstruction));
     if (instructions->arr == NULL) {
         return 1;
     }
@@ -26,9 +26,9 @@ static int InstructionArray_init(InstructionArray* instructions) {
 }
 
 // Add an instruction to the array, resizing if necessary
-static int InstructionArray_append(InstructionArray* instructions, Instruction instruction) {
+static int AsmInstructionArray_append(AsmInstructionArray* instructions, AsmInstruction instruction) {
     if (instructions->size >= instructions->capacity) {
-        Instruction* temp = realloc(instructions->arr, sizeof(Instruction) * 2 * instructions->capacity);
+        AsmInstruction* temp = realloc(instructions->arr, sizeof(AsmInstruction) * 2 * instructions->capacity);
         if (temp == NULL) {
             return 1;         
         }
@@ -76,7 +76,7 @@ static AsmFunction* get_asm_function(Function* c_function) {
     strncpy(asm_function->name, c_function->name, TOKEN_IDENTIFIER_LENGTH);
 
     // Get body
-    if (get_instructions(&asm_function->instructions, c_function->body)) {
+    if (get_asm_instructions(&asm_function->instructions, c_function->body)) {
         free(asm_function);
         return NULL;
     }
@@ -84,9 +84,9 @@ static AsmFunction* get_asm_function(Function* c_function) {
     return asm_function;
 }
 
-static int get_instructions(InstructionArray* instructions, Statement* c_statement) {
+static int get_asm_instructions(AsmInstructionArray* instructions, Statement* c_statement) {
     // Allocate
-    if (InstructionArray_init(instructions)) {
+    if (AsmInstructionArray_init(instructions)) {
         fprintf(stderr, "Error: Could not allocate memory for asm instruction list\n");
         
         return 1;
@@ -95,11 +95,11 @@ static int get_instructions(InstructionArray* instructions, Statement* c_stateme
     // Generate instruction based on statement type
     switch (c_statement->type) {
         case(STATEMENT_RETURN): {
-            Operand src = get_operand(c_statement->ret.value);
-            Operand dst = (Operand) {.type = OP_REG};
+            AsmOperand src = get_asm_operand(c_statement->ret.value);
+            AsmOperand dst = (AsmOperand) {.type = OP_REG};
 
-            if (InstructionArray_append(instructions, (Instruction) {.type = INSTRUCTION_MOV, .Mov.src = src, .Mov.dst = dst}) ||
-                InstructionArray_append(instructions, (Instruction) {.type = INSTRUCTION_RET})) {
+            if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .Mov.src = src, .Mov.dst = dst}) ||
+                AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_RET})) {
                 fprintf(stderr, "Error: Could not add instruction to asm instruction list\n");
 
                 free(instructions->arr);
@@ -111,8 +111,8 @@ static int get_instructions(InstructionArray* instructions, Statement* c_stateme
     return 0;
 }
 
-static Operand get_operand(Expression* c_expression) {
-    Operand operand;
+static AsmOperand get_asm_operand(Expression* c_expression) {
+    AsmOperand operand;
 
     // Generate operand based on expression type
     switch(c_expression->type) {
