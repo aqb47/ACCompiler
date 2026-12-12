@@ -10,3 +10,11 @@ make
 ```
 
 This compiles every C source in `src/` (including `driver.c`) into `ac`.
+
+
+## Usage
+```sh
+$ ./ac [--options] path/to/source.c
+```
+
+
