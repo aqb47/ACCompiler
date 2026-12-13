@@ -3,18 +3,29 @@
 
 #include "lexer.h"
 #include "parser.h"
+#include "tac.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
 typedef enum {
+    AX,
+    R10
+} RegType;
+
+typedef enum {
     OP_IMM,
-    OP_REG
+    OP_REG, // actual registers
+    OP_PSEUDO, // pseudoregisters
+    OP_STACK, // memory adresses
+    OP_ERR
 } AsmOperandType;
 
 typedef enum {
     INSTRUCTION_MOV,
-    INSTRUCTION_RET
+    INSTRUCTION_RET,
+    INSTRUCTION_UNARY,
+    INSTRUCTION_ALLOCATESTACK
 } AsmInstructionType;
 
 typedef struct {
@@ -22,6 +33,9 @@ typedef struct {
 
     union {
         int val;
+        char identifier[TOKEN_IDENTIFIER_LENGTH];
+        int stack_adress;
+        RegType reg_type;
     };
 } AsmOperand;
 
@@ -32,7 +46,14 @@ typedef struct {
         struct {
             AsmOperand src;
             AsmOperand dst;
-        } Mov;
+        } mov;
+
+        int bytes; // For stack allocation
+
+        struct {
+            UnopType op;
+            AsmOperand dst;
+        } unop;
     };
 } AsmInstruction;
 
@@ -51,7 +72,8 @@ typedef struct {
     AsmFunction* function;
 } AsmProgram;
 
-AsmProgram* get_asm_ast(Program* c_ast);
+AsmProgram* get_asm_ast(TacProgram* tac_ast); 
+void pretty_print_asm(AsmProgram* program);
 void free_asm_ast(AsmProgram* program);
 
 #endif

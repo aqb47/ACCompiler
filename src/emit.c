@@ -41,7 +41,7 @@ static void emit_function(AsmFunction* function, FILE* file) {
 static void emit_instruction(AsmInstruction instruction, FILE* file) {
     switch(instruction.type) {
         case(INSTRUCTION_MOV):
-            fprintf(file, "movl "); emit_operand(instruction.Mov.src, file); fprintf(file, ", "); emit_operand(instruction.Mov.dst, file);
+            fprintf(file, "movl "); emit_operand(instruction.mov.src, file); fprintf(file, ", "); emit_operand(instruction.mov.dst, file);
             break;
 
         case(INSTRUCTION_RET):

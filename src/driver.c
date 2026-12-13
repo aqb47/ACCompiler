@@ -205,7 +205,7 @@ int main(int argc, char* argv[]) {
 
     // Generate assembly AST
     AsmProgram* asm_ast;
-    asm_ast = get_asm_ast(ast);
+    asm_ast = get_asm_ast(tac_ast);
     if (asm_ast == NULL) {
         free(list.arr);
         free_ast(ast);
@@ -217,6 +217,8 @@ int main(int argc, char* argv[]) {
 
     // For stopping after code generation
     if (codegen) {
+        if (print) pretty_print_asm(asm_ast);
+
         free(list.arr);
         free_ast(ast);
         free_tac_ast(tac_ast);

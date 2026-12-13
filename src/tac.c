@@ -125,6 +125,8 @@ static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_
             }
         }
     }
+
+    return 0;
 }
 
 static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
