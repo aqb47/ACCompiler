@@ -34,7 +34,7 @@ typedef struct {
     union {
         int val;
         char identifier[TOKEN_IDENTIFIER_LENGTH];
-        int stack_adress;
+        int stack_adress; // A negative integer, representing how many bytes away a memory adress is from rbp
         RegType reg_type;
     };
 } AsmOperand;

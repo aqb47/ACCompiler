@@ -75,6 +75,7 @@ static int AsmInstructionArray_insert(AsmInstructionArray* instructions, AsmInst
 
     // Put in new instruction at idx
     instructions->arr[idx] = instruction;
+    (instructions->size)++;
 
     return 0;
 }
@@ -162,7 +163,7 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
                         
                         free(instructions->arr);
                         return 3;
-                    }
+                }
                 
                 break;
             }

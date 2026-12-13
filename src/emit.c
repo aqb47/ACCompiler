@@ -40,12 +40,27 @@ static void emit_function(AsmFunction* function, FILE* file) {
 
 static void emit_instruction(AsmInstruction instruction, FILE* file) {
     switch(instruction.type) {
+        case(INSTRUCTION_ALLOCATESTACK):
+            fprintf(file, "pushq %%rbp\n\tmovq %%rsp, %%rbp\n\tsubq $%d, %%rsp\n", instruction.bytes); // Function prologue
+            break;
+
         case(INSTRUCTION_MOV):
             fprintf(file, "movl "); emit_operand(instruction.mov.src, file); fprintf(file, ", "); emit_operand(instruction.mov.dst, file);
             break;
 
+        case(INSTRUCTION_UNARY):
+            switch(instruction.unop.op) {
+                case(UNOP_NEGATE): fprintf(file, "negl "); break;
+                case(UNOP_COMPLEMENT): fprintf(file, "notl "); break;
+            }
+
+            emit_operand(instruction.unop.dst, file);
+            fprintf(file, "\n");
+
+            break;
+
         case(INSTRUCTION_RET):
-            fprintf(file, "ret");
+            fprintf(file, "movq %%rbp, %%rsp\n\tpopq %%rbp\n\tret"); // Function epilogue
             break;
     }
 }
@@ -57,7 +72,16 @@ static void emit_operand(AsmOperand operand, FILE* file) {
             break;
 
         case(OP_REG):
-            fprintf(file, "%%eax");
+            switch(operand.reg_type) {
+                case(R10): fprintf(file, "%%r10d"); break;
+                case(AX): fprintf(file, "%%eax"); break;
+            }
             break;
+        
+        case(OP_STACK):
+            fprintf(file, "%d(%%rbp)", operand.stack_adress);
+            break;
+
+        default: fprintf(file, "ERR");
     }
 }
