@@ -23,6 +23,11 @@ typedef enum {
     TOK_TILDE, // ~
     TOK_DECREMENT, // --
 
+    TOK_PLUS,
+    TOK_ASTERISK,
+    TOK_FSLASH,
+    TOK_PERCENT,
+
     TOK_INT,
     TOK_VOID,
     TOK_RETURN,

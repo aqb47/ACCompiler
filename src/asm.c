@@ -268,6 +268,7 @@ void pretty_print_asm(AsmProgram* program) {
     printf(")\n");
 }
 
+// TODO: When we get to user-declared variables we should search variable-offset pairs for each identifier as the tmp.N format won't work
 static void put_concrete_adress(AsmOperand* operand) {
     int count;
     sscanf(operand->identifier, "tmp.%d", &count);

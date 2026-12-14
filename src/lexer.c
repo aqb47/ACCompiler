@@ -71,6 +71,11 @@ static TokType get_char_toktype(char c) {
         case('-'): return TOK_HYPHEN;
         case('~'): return TOK_TILDE;
 
+        case('+'): return TOK_PLUS;
+        case('*'): return TOK_ASTERISK;
+        case('/'): return TOK_FSLASH;
+        case('%'): return TOK_PERCENT;
+
         case(';'): return TOK_SEMI;
 
         case('\0'): return TOK_EOF;
@@ -229,6 +234,11 @@ void print_token_list(TokArray token_list) {
             case(TOK_HYPHEN): printf("- "); break;
             case(TOK_TILDE): printf("~ "); break;
             case(TOK_DECREMENT): printf("-- "); break;
+
+            case(TOK_PLUS): printf("+ "); break;
+            case(TOK_ASTERISK): printf("* "); break;
+            case(TOK_FSLASH): printf("/ "); break;
+            case(TOK_PERCENT): printf("%% "); break;
 
             case(TOK_SEMI): printf("; "); break;
             

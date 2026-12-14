@@ -221,7 +221,7 @@ static Expression* parse_expression(Lexer* lexer) {
 
         // Expect ')'
         if (!expect_token(lexer, TOK_RPAREN, NULL)) {
-            free(exp);
+            free_expression(exp);
             return NULL;
         }
 

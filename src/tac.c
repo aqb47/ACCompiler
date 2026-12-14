@@ -108,7 +108,6 @@ static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
             // Innermost first
             TacVal src = emit_tac(instructions, c_exp->unop->value);
             if (src.type == TACVAL_ERR) {
-                free(instructions->arr);
                 return (TacVal) {.type = TACVAL_ERR};
             }
 
@@ -119,13 +118,14 @@ static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
             // Add instruction
             TacInstruction instr = {.type = TACINSTRUCTION_UNARY, .unop.op = c_exp->unop->type, .unop.src = src, .unop.dst = dst};
             if (TacInstructionArray_append(instructions, instr)) {
-                free(instructions->arr);
                 return (TacVal) {.type = TACVAL_ERR};
             }
 
             return dst;
         }
     }
+
+    return (TacVal) {.type = TACVAL_ERR};
 }
 
 static void pretty_print_tac_val(TacVal val) {
