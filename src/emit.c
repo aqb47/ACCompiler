@@ -41,7 +41,7 @@ static void emit_function(AsmFunction* function, FILE* file) {
 static void emit_instruction(AsmInstruction instruction, FILE* file) {
     switch(instruction.type) {
         case(INSTRUCTION_ALLOCATESTACK):
-            fprintf(file, "pushq %%rbp\n\tmovq %%rsp, %%rbp\n\tsubq $%d, %%rsp\n", instruction.bytes); // Function prologue
+            fprintf(file, "pushq %%rbp\n\tmovq %%rsp, %%rbp\n\tsubq $%d, %%rsp", instruction.bytes); // Function prologue
             break;
 
         case(INSTRUCTION_MOV):

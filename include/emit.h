@@ -3,6 +3,6 @@
 
 #include "asm.h"
 
-void emit_assembly(AsmProgram* program, const char* path);
+int emit_assembly(AsmProgram* program, const char* path);
 
 #endif
