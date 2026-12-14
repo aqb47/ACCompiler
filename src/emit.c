@@ -7,12 +7,12 @@ static void emit_function(AsmFunction* function, FILE* file);
 static void emit_instruction(AsmInstruction instruction, FILE* file);
 static void emit_operand(AsmOperand operand, FILE* file);
 
-void emit_assembly(AsmProgram* program, const char* path) {
+int emit_assembly(AsmProgram* program, const char* path) {
     // Open file
     FILE* file = fopen(path, "w");
     if (file == NULL) {
         fprintf(stderr, "Error: Could not open '.s' file\n");
-        return;
+        return 1;
     }
 
     // Emit function definition
@@ -24,7 +24,7 @@ void emit_assembly(AsmProgram* program, const char* path) {
     // Close file
     fclose(file);
 
-    return;
+    return 0;
 }
 
 static void emit_function(AsmFunction* function, FILE* file) {
@@ -55,7 +55,6 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
             }
 
             emit_operand(instruction.unop.dst, file);
-            fprintf(file, "\n");
 
             break;
 

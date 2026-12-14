@@ -103,7 +103,7 @@ AsmProgram* get_asm_ast(TacProgram* tac_ast) {
 
     // Pass 3: Fix invalid instructions where both operands are memory adresses
     if (fix_invalid_instructions(&asm_program->function->instructions)) {
-        free(asm_program);
+        free_asm_ast(asm_program);
         return NULL;
     }
 
@@ -146,7 +146,7 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
     if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_ALLOCATESTACK, .bytes = allocated_bytes})) {
         fprintf(stderr, "Error: Could not add stack allocation instruction to asm instruction list\n");
 
-        free(instructions);
+        free(instructions->arr);
         return 2;
     }
 

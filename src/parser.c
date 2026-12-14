@@ -58,6 +58,8 @@ static int expect_token(TokArray* tokens, TokType want, Token* into) {
 
 // Get token type at current position of token list without advancing
 static TokType peek_token_type(TokArray* tokens) {
+    if (tokens->pos >= tokens->size) return TOK_ERR;
+
     return tokens->arr[tokens->pos].type;
 }
 
@@ -133,7 +135,7 @@ static Function* parse_function(TokArray* tokens) {
 
     // Expect '}'
     if (!expect_token(tokens, TOK_RBRACE, NULL)) {
-        free(statement->ret.value);
+        free_expression(statement->ret.value);
         free(statement);
         free(function);
         return NULL;
@@ -167,7 +169,7 @@ static Statement* parse_statement(TokArray* tokens) {
 
     // Expect ';'
     if (!expect_token(tokens, TOK_SEMI, NULL)) {
-        free(exp);
+        free_expression(exp);
         free(statement);
         return NULL;
     }

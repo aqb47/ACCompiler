@@ -140,6 +140,10 @@ static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
         case(EXP_UNOP): {
             // Innermost first
             TacVal src = emit_tac(instructions, c_exp->unop->value);
+            if (src.type == TACVAL_ERR) {
+                free(instructions->arr);
+                return (TacVal) {.type = TACVAL_ERR};
+            }
 
             // Destination variable (tmp.0, tmp.1 etc.)
             TacVal dst = {.type = TACVAL_VAR};

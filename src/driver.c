@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
         if (strcmp(argv[idx], "--lex") == 0) lex = 1;
         else if (strcmp(argv[idx], "--parse") == 0) parse = 1;
         else if (strcmp(argv[idx], "--codegen") == 0) codegen = 1;
-        else if (strcmp(argv[idx], "--tac") == 0) tac = 1;
+        else if (strcmp(argv[idx], "--tac") == 0 || strcmp(argv[idx], "--tacky") == 0) tac = 1;
         else if (strcmp(argv[idx], "--print") == 0) print = 1;
         else if (strcmp(argv[idx], "-S") == 0) assemble = 1;
         else if (is_option(argv[idx])) {
@@ -144,6 +144,8 @@ int main(int argc, char* argv[]) {
     TokArray list;
     if (TokArray_init(&list) || get_token_list(&list, preprocess_path)) {
         unlink(preprocess_path);
+        
+        free(list.arr);
 
         return_code = 5;
         goto cleanup;
@@ -228,7 +230,15 @@ int main(int argc, char* argv[]) {
     } 
 
     // Emit assembly code
-    emit_assembly(asm_ast, asm_path);         
+    if (emit_assembly(asm_ast, asm_path)) {
+        free(list.arr);
+        free_ast(ast);
+        free_tac_ast(tac_ast);
+        free_asm_ast(asm_ast);
+
+        return_code = 8;
+        goto cleanup;
+    }         
 
     free(list.arr);
     free_ast(ast);
@@ -243,7 +253,7 @@ int main(int argc, char* argv[]) {
     unlink(asm_path);
 
     if (asm_return_code != 0) {
-        return_code = 8;
+        return_code = 9;
         goto cleanup;
     }
 
