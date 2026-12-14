@@ -6,14 +6,14 @@
 
 static const char* tok_name(TokType type);
 
-static TokType peek_token_type(TokArray* tokens);
-static Token consume_token(TokArray* tokens);
-static int expect_token(TokArray* tokens, TokType want, Token* into);
+static TokType peek_token_type(Lexer* lexer);
+static Token consume_token(Lexer* lexer);
+static int expect_token(Lexer* lexer, TokType want, Token* into);
 
-static Function* parse_function(TokArray* tokens);
-static Statement* parse_statement(TokArray* tokens);
-static Expression* parse_expression(TokArray* tokens);
-static Unop* parse_unop(TokArray* tokens);
+static Function* parse_function(Lexer* lexer);
+static Statement* parse_statement(Lexer* lexer);
+static Expression* parse_expression(Lexer* lexer);
+static Unop* parse_unop(Lexer* lexer);
 
 static void free_expression(Expression* exp);
 
@@ -43,8 +43,8 @@ static const char* tok_name(TokType type) {
     return "unknown";
 }
 
-static int expect_token(TokArray* tokens, TokType want, Token* into) {
-    Token token = consume_token(tokens);
+static int expect_token(Lexer* lexer, TokType want, Token* into) {
+    Token token = consume_token(lexer);
 
     if (token.type != want) {
         if (token.type == TOK_EOF) fprintf(stderr, "Error: Expected token of type %s but reached end of file\n", tok_name(want));
@@ -57,26 +57,26 @@ static int expect_token(TokArray* tokens, TokType want, Token* into) {
 }
 
 // Get token type at current position of token list without advancing
-static TokType peek_token_type(TokArray* tokens) {
-    if (tokens->pos >= tokens->size) return TOK_ERR;
+static TokType peek_token_type(Lexer* lexer) {
+    if (lexer->pos >= lexer->tokens.size) return TOK_ERR;
 
-    return tokens->arr[tokens->pos].type;
+    return lexer->tokens.arr[lexer->pos].type;
 }
 
 // Return token at current position of token list while advancing position. If we run out of tokens return TOK_EOF
-static Token consume_token(TokArray* tokens) {
+static Token consume_token(Lexer* lexer) {
     Token token;
 
-    if (tokens->pos < tokens->size) {
-        token = tokens->arr[tokens->pos];
-        tokens->pos += 1;
+    if (lexer->pos < lexer->tokens.size) {
+        token = lexer->tokens.arr[lexer->pos];
+        lexer->pos += 1;
     }
     else token = (Token) {.type = TOK_EOF};
 
     return token;
 }
 
-Program* get_ast(TokArray* tokens) {
+Program* get_ast(Lexer* lexer) {
     // Allocate
     Program* program = malloc(sizeof(Program));
     if (program == NULL) {
@@ -86,7 +86,7 @@ Program* get_ast(TokArray* tokens) {
     }
 
     // Expect function
-    Function* function = parse_function(tokens);
+    Function* function = parse_function(lexer);
     if (function == NULL) {
         free(program);
         return NULL;
@@ -95,7 +95,7 @@ Program* get_ast(TokArray* tokens) {
     program->function = function;
 
     // Expect EOF
-    if (!expect_token(tokens, TOK_EOF, NULL)) {
+    if (!expect_token(lexer, TOK_EOF, NULL)) {
         free_ast(program);
         return NULL;
     }
@@ -103,7 +103,7 @@ Program* get_ast(TokArray* tokens) {
     return program;
 }
 
-static Function* parse_function(TokArray* tokens) {
+static Function* parse_function(Lexer* lexer) {
     // Allocate
     Function* function = malloc(sizeof(Function));
     if (function == NULL) {
@@ -114,12 +114,12 @@ static Function* parse_function(TokArray* tokens) {
 
     // Expect 'int', identifier, '(', void, ')', '{'
     Token name_token;
-    if (!expect_token(tokens, TOK_INT, NULL) ||
-        !expect_token(tokens, TOK_IDENT, &name_token) ||
-        !expect_token(tokens, TOK_LPAREN, NULL) ||
-        !expect_token(tokens, TOK_VOID, NULL) ||
-        !expect_token(tokens, TOK_RPAREN, NULL) ||
-        !expect_token(tokens, TOK_LBRACE, NULL)) {
+    if (!expect_token(lexer, TOK_INT, NULL) ||
+        !expect_token(lexer, TOK_IDENT, &name_token) ||
+        !expect_token(lexer, TOK_LPAREN, NULL) ||
+        !expect_token(lexer, TOK_VOID, NULL) ||
+        !expect_token(lexer, TOK_RPAREN, NULL) ||
+        !expect_token(lexer, TOK_LBRACE, NULL)) {
             free(function);
             return NULL;
     }
@@ -127,14 +127,14 @@ static Function* parse_function(TokArray* tokens) {
     strncpy(function->name, name_token.identifier, TOKEN_IDENTIFIER_LENGTH);
     
     // Expect a statement
-    Statement* statement = parse_statement(tokens);
+    Statement* statement = parse_statement(lexer);
     if (statement == NULL) {
         free(function);
         return NULL;
     }
 
     // Expect '}'
-    if (!expect_token(tokens, TOK_RBRACE, NULL)) {
+    if (!expect_token(lexer, TOK_RBRACE, NULL)) {
         free_expression(statement->ret.value);
         free(statement);
         free(function);
@@ -145,7 +145,7 @@ static Function* parse_function(TokArray* tokens) {
     return function;
 }
 
-static Statement* parse_statement(TokArray* tokens) {
+static Statement* parse_statement(Lexer* lexer) {
     // Allocate
     Statement* statement = malloc(sizeof(Statement));
     if (statement == NULL) {
@@ -155,20 +155,20 @@ static Statement* parse_statement(TokArray* tokens) {
     }
 
     // Expect 'return'
-    if (!expect_token(tokens, TOK_RETURN, NULL)) {
+    if (!expect_token(lexer, TOK_RETURN, NULL)) {
         free(statement);
         return NULL;
     }
 
     // Expect an expression
-    Expression* exp = parse_expression(tokens);
+    Expression* exp = parse_expression(lexer);
     if (exp == NULL) {
         free(statement);
         return NULL;
     }
 
     // Expect ';'
-    if (!expect_token(tokens, TOK_SEMI, NULL)) {
+    if (!expect_token(lexer, TOK_SEMI, NULL)) {
         free_expression(exp);
         free(statement);
         return NULL;
@@ -179,7 +179,7 @@ static Statement* parse_statement(TokArray* tokens) {
     return statement;
 }
 
-static Expression* parse_expression(TokArray* tokens) {
+static Expression* parse_expression(Lexer* lexer) {
     // Allocate
     Expression* exp = malloc(sizeof(Expression));
     if (exp == NULL) {
@@ -189,19 +189,19 @@ static Expression* parse_expression(TokArray* tokens) {
     }
 
     // Peek
-    TokType next = peek_token_type(tokens);
+    TokType next = peek_token_type(lexer);
     
     // Parse based on type
     if (next == TOK_CONST) {
         exp->type = EXP_CONST;
-        exp->constant = consume_token(tokens).value;
+        exp->constant = consume_token(lexer).value;
 
         return exp;
     }
     else if (next == TOK_HYPHEN || next == TOK_TILDE) {
         // Expect unary operation
         exp->type = EXP_UNOP;
-        exp->unop = parse_unop(tokens);
+        exp->unop = parse_unop(lexer);
         if (exp->unop == NULL) {
             free(exp);
             return NULL;
@@ -210,17 +210,17 @@ static Expression* parse_expression(TokArray* tokens) {
         return exp;
     }
     else if (next == TOK_LPAREN) {
-        consume_token(tokens);
+        consume_token(lexer);
 
         // Expect an inner expression
         free(exp);
-        exp = parse_expression(tokens);
+        exp = parse_expression(lexer);
         if (exp == NULL) {
             return NULL;
         }
 
         // Expect ')'
-        if (!expect_token(tokens, TOK_RPAREN, NULL)) {
+        if (!expect_token(lexer, TOK_RPAREN, NULL)) {
             free(exp);
             return NULL;
         }
@@ -235,7 +235,7 @@ static Expression* parse_expression(TokArray* tokens) {
     }
 }
 
-static Unop* parse_unop(TokArray* tokens) {
+static Unop* parse_unop(Lexer* lexer) {
     // Allocate 
     Unop* unop = malloc(sizeof(Unop));
     if (unop == NULL) {
@@ -245,7 +245,7 @@ static Unop* parse_unop(TokArray* tokens) {
     }
 
     // Get unop type
-    Token unop_token = consume_token(tokens);
+    Token unop_token = consume_token(lexer);
 
     switch(unop_token.type) {
         case(TOK_HYPHEN): unop->type = UNOP_NEGATE; break;
@@ -259,7 +259,7 @@ static Unop* parse_unop(TokArray* tokens) {
     }
 
     // Expect expression
-    Expression* exp = parse_expression(tokens);
+    Expression* exp = parse_expression(lexer);
     if (exp == NULL) {
         free(unop);
         return NULL;

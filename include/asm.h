@@ -4,6 +4,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "tac.h"
+#include "da.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,11 +58,7 @@ typedef struct {
     };
 } AsmInstruction;
 
-typedef struct {
-    AsmInstruction* arr;
-    int size;
-    int capacity;
-} AsmInstructionArray;
+DA_DEFINE(AsmInstruction, AsmInstructionArray)
 
 typedef struct {
     char name[TOKEN_IDENTIFIER_LENGTH];

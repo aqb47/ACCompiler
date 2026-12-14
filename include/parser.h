@@ -57,7 +57,7 @@ typedef struct {
     Function* function;
 } Program;
 
-Program* get_ast(TokArray* tokens);
+Program* get_ast(Lexer* lexer);
 void pretty_print(Program* program);
 void free_ast(Program* program);
 

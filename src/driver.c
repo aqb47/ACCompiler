@@ -141,11 +141,11 @@ int main(int argc, char* argv[]) {
     // 2. Compile (creates '.s' file)
 
     // Generate token list
-    TokArray list;
-    if (TokArray_init(&list) || get_token_list(&list, preprocess_path)) {
+    Lexer lexer;
+    if (Lexer_init(&lexer) || get_token_list(&lexer, preprocess_path)) {
         unlink(preprocess_path);
         
-        free(list.arr);
+        free(lexer.tokens.arr);
 
         return_code = 5;
         goto cleanup;
@@ -156,18 +156,18 @@ int main(int argc, char* argv[]) {
 
     // For stopping after lexing
     if (lex) {
-        if (print) print_token_list(list);
+        if (print) print_token_list(lexer.tokens);
         
-        free(list.arr);
+        free(lexer.tokens.arr);
 
         goto cleanup;
     }
 
     // Generate abstract syntax tree (AST)
     Program* ast;
-    ast = get_ast(&list);
+    ast = get_ast(&lexer);
     if (ast == NULL) {
-        free(list.arr);
+        free(lexer.tokens.arr);
 
         return_code = 5;
         goto cleanup;
@@ -177,7 +177,7 @@ int main(int argc, char* argv[]) {
     if (parse) {
         if (print) pretty_print(ast);
         
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
 
         goto cleanup;
@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
     TacProgram* tac_ast;
     tac_ast = get_tac_ast(ast);
     if (tac_ast == NULL) {
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
 
         return_code = 6;
@@ -198,7 +198,7 @@ int main(int argc, char* argv[]) {
     if (tac) {
         if (print) pretty_print_tac(tac_ast);
 
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
         free_tac_ast(tac_ast);
 
@@ -209,7 +209,7 @@ int main(int argc, char* argv[]) {
     AsmProgram* asm_ast;
     asm_ast = get_asm_ast(tac_ast);
     if (asm_ast == NULL) {
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
         free_tac_ast(tac_ast);
 
@@ -221,7 +221,7 @@ int main(int argc, char* argv[]) {
     if (codegen) {
         if (print) pretty_print_asm(asm_ast);
 
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
         free_tac_ast(tac_ast);
         free_asm_ast(asm_ast);
@@ -231,7 +231,7 @@ int main(int argc, char* argv[]) {
 
     // Emit assembly code
     if (emit_assembly(asm_ast, asm_path)) {
-        free(list.arr);
+        free(lexer.tokens.arr);
         free_ast(ast);
         free_tac_ast(tac_ast);
         free_asm_ast(asm_ast);
@@ -240,7 +240,7 @@ int main(int argc, char* argv[]) {
         goto cleanup;
     }         
 
-    free(list.arr);
+    free(lexer.tokens.arr);
     free_ast(ast);
     free_tac_ast(tac_ast);
     free_asm_ast(asm_ast);

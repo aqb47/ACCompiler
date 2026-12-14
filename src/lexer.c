@@ -1,4 +1,5 @@
 #include "../include/lexer.h"
+#include "../include/da.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -6,7 +7,6 @@
 #include <string.h>
 
 static char* get_file_string(const char* path);
-static int TokArray_append(TokArray* tokarr, Token token);
 static TokType get_char_toktype(char c);
 
 // Get malloc'd buffer from file
@@ -41,37 +41,12 @@ static char* get_file_string(const char* path) {
     return buf;
 }
 
-// Initialize dynamic token list
-int TokArray_init(TokArray* tokarr) {
-    tokarr->arr = malloc(sizeof(Token));
-    if (tokarr->arr == NULL) {
+int Lexer_init(Lexer* lexer) {
+    if (TokArray_init(&lexer->tokens)) {
         return 1;
     }
 
-    tokarr->size = 0;
-    tokarr->capacity = 1;
-
-    tokarr->pos = 0;
-
-    return 0;
-}
-
-// Add a token to the list, resizing if necessary
-static int TokArray_append(TokArray* tokarr, Token token) {
-    if (tokarr->size >= tokarr->capacity) {
-        Token* temp = realloc(tokarr->arr, sizeof(Token) * 2 * tokarr->capacity);
-        if (temp == NULL) {
-            return 1;         
-        }
-
-        tokarr->capacity *= 2;
-
-        tokarr->arr = temp;
-    }
-
-    tokarr->arr[tokarr->size] = token;
-    (tokarr->size)++;
-
+    lexer->pos = 0;
     return 0;
 }
 
@@ -105,7 +80,7 @@ static TokType get_char_toktype(char c) {
 }
 
 // Read source file at path, tokenize the file string, and put tokens into a dynamic array representing token list
-int get_token_list(TokArray* token_list, const char* path) {
+int get_token_list(Lexer* lexer, const char* path) {
     char* file_string = get_file_string(path);
     if (file_string == NULL) {
         return 1;
@@ -220,7 +195,7 @@ int get_token_list(TokArray* token_list, const char* path) {
         }
 
         // Try to append token to list
-        if (TokArray_append(token_list, cur_token)) {
+        if (TokArray_append(&lexer->tokens, cur_token)) {
             fprintf(stderr, "Error: Insufficient memory\n");
 
             free(file_string);
@@ -228,7 +203,7 @@ int get_token_list(TokArray* token_list, const char* path) {
         }
     }
 
-    TokArray_append(token_list, (Token) {.type = TOK_EOF, .row = row, .col = col});
+    TokArray_append(&lexer->tokens, (Token) {.type = TOK_EOF, .row = row, .col = col});
 
     free(file_string);
 

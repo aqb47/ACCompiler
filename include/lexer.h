@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "da.h"
+
 #define TOKEN_IDENTIFIER_LENGTH 64
 
 typedef enum {
@@ -41,23 +43,20 @@ typedef struct {
     int row, col; // For debugging
 } Token;
 
-// Dynamic array for tokens (the token list)
+DA_DEFINE(Token, TokArray)
+
 typedef struct {
-    Token* arr;
-
-    int size;
-    int capacity;
-
-    int pos; // Current index during traversal
-} TokArray;
+    TokArray tokens;
+    int pos;
+} Lexer;
 
 // How to use ->
-//     TokArray list;
-//     TokArray_init(&list);
-//     get_token_list(&list, "test1.c");
-//     free(list.arr);
-int get_token_list(TokArray* token_list, const char* path);
-int TokArray_init(TokArray* tokarr);
+//     Lexer lexer;
+//     Lexer_init(&lexer);
+//     get_token_list(&lexer, "test1.c");
+//     free(lexer.tokens.arr);
+int get_token_list(Lexer* lexer, const char* path);
+int Lexer_init(Lexer* lexer);
 
 // For testing
 void print_token_list(TokArray token_list);

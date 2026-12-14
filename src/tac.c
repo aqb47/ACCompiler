@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../include/tac.h"
+#include "../include/da.h"
 
 static int temp_var_count = 0;
 
@@ -10,9 +11,6 @@ static int temp_var_count = 0;
 static TacFunction* get_tac_function(Function* c_function);
 static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_statement);
 static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp);
-
-static int TacInstructionArray_init(TacInstructionArray* instructions);
-static int TacInstructionArray_append(TacInstructionArray* instructions, TacInstruction instruction);
 
 static void generate_temp_name(TacVal* dst_tacval);
 
@@ -29,37 +27,6 @@ void free_tac_ast(TacProgram* program) {
 static void generate_temp_name(TacVal* dst_tacval) {
     sprintf(dst_tacval->name, "tmp.%d", temp_var_count);
     temp_var_count++;
-}
-
-// TODO: Replace the 3 dynamic array types which are functionally the same with a repeatable macro or something
-static int TacInstructionArray_init(TacInstructionArray* instructions) {
-    instructions->arr = malloc(sizeof(TacInstruction));
-    if (instructions->arr == NULL) {
-        return 1;
-    }
-
-    instructions->size = 0;
-    instructions->capacity = 1;
-
-    return 0;
-}
-
-static int TacInstructionArray_append(TacInstructionArray* instructions, TacInstruction instruction) {
-    if (instructions->size >= instructions->capacity) {
-        TacInstruction* temp = realloc(instructions->arr, sizeof(TacInstruction) * 2 * instructions->capacity);
-        if (temp == NULL) {
-            return 1;         
-        }
-
-        instructions->capacity *= 2;
-
-        instructions->arr = temp;
-    }
-
-    instructions->arr[instructions->size] = instruction;
-    (instructions->size)++;
-
-    return 0;
 }
 
 TacProgram* get_tac_ast(Program* c_ast) {

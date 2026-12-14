@@ -1,16 +1,12 @@
 #include "../include/asm.h"
 #include "../include/lexer.h"
 #include "../include/tac.h"
+#include "../include/da.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
 static int allocated_bytes = 0;
-
-// Prototypes
-static int AsmInstructionArray_init(AsmInstructionArray* instructions);
-static int AsmInstructionArray_append(AsmInstructionArray* instructions, AsmInstruction instruction);
-static int AsmInstructionArray_insert(AsmInstructionArray* instructions, AsmInstruction instruction, int idx);
 
 static AsmFunction* get_asm_function(TacFunction* tac_function);
 static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructionArray* tac_instructions);
@@ -23,62 +19,6 @@ static int fix_invalid_instructions(AsmInstructionArray* instructions);
 
 static void pretty_print_asm_instructions(AsmInstructionArray instructions);
 static void pretty_print_operand(AsmOperand operand);
-
-// Initialize dynamic instructions array
-static int AsmInstructionArray_init(AsmInstructionArray* instructions) {
-    instructions->arr = malloc(sizeof(AsmInstruction));
-    if (instructions->arr == NULL) {
-        return 1;
-    }
-
-    instructions->size = 0;
-    instructions->capacity = 1;
-
-    return 0;
-}
-
-// Add an instruction to the array, resizing if necessary
-static int AsmInstructionArray_append(AsmInstructionArray* instructions, AsmInstruction instruction) {
-    if (instructions->size >= instructions->capacity) {
-        AsmInstruction* temp = realloc(instructions->arr, sizeof(AsmInstruction) * 2 * instructions->capacity);
-        if (temp == NULL) {
-            return 1;         
-        }
-
-        instructions->capacity *= 2;
-
-        instructions->arr = temp;
-    }
-
-    instructions->arr[instructions->size] = instruction;
-    (instructions->size)++;
-
-    return 0;
-}
-
-static int AsmInstructionArray_insert(AsmInstructionArray* instructions, AsmInstruction instruction, int idx) {
-    if (instructions->size >= instructions->capacity) {
-        AsmInstruction* temp = realloc(instructions->arr, sizeof(AsmInstruction) * 2 * instructions->capacity);
-        if (temp == NULL) {
-            return 1;         
-        }
-
-        instructions->capacity *= 2;
-
-        instructions->arr = temp;
-    }
-
-    // Shift instructions to right
-    for (int i = instructions->size - 1; i >= idx; i--) {
-        instructions->arr[i + 1] = instructions->arr[i];
-    }
-
-    // Put in new instruction at idx
-    instructions->arr[idx] = instruction;
-    (instructions->size)++;
-
-    return 0;
-}
 
 AsmProgram* get_asm_ast(TacProgram* tac_ast) {
     // Pass 1: Produce assembly AST, refer to temporary variables directly with pseudoregisters
