@@ -9,10 +9,12 @@
 // Data structures for C AST
 typedef struct Expression Expression;
 typedef struct Unop Unop;
+typedef struct Binop Binop;
 
 typedef enum {
     EXP_CONST,
-    EXP_UNOP
+    EXP_UNOP,
+    EXP_BINOP
 } ExpressionType;
 
 struct Expression {
@@ -21,6 +23,7 @@ struct Expression {
     union {
         int constant;
         Unop* unop;
+        Binop* binop;
     };
 };
 
@@ -32,6 +35,20 @@ typedef enum {
 struct Unop {
     UnopType type;
     Expression* value;
+};
+
+typedef enum {
+    BINOP_ADD,
+    BINOP_SUB,
+    BINOP_MUL,
+    BINOP_DIV,
+    BINOP_MOD
+} BinopType;
+
+struct Binop {
+    BinopType type;
+    Expression* lhs;
+    Expression* rhs;
 };
 
 typedef enum {
