@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// Prototypes
 static const char* tok_name(TokType type);
 static int is_binop(TokType type);
 static int precedence(TokType type);
@@ -20,7 +21,6 @@ static Expression* parse_expression(Lexer* lexer, int min_precedence);
 static Unop* parse_unop(Lexer* lexer);
 
 static void free_expression(Expression* exp);
-static int copy_expression(Expression* into, Expression* from);
 
 static void pretty_print_expression(Expression* exp);
 static void pretty_print_unop(Unop* unop);

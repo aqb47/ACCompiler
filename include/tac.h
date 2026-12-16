@@ -11,7 +11,8 @@
 
 typedef enum {
     TACINSTRUCTION_RETURN,
-    TACINSTRUCTION_UNARY
+    TACINSTRUCTION_UNARY,
+    TACINSTRUCTION_BINARY
 } TacInstructionType;
 
 typedef enum {
@@ -43,6 +44,15 @@ typedef struct {
             TacVal src;
             TacVal dst;
         } unop;
+
+        // For binary
+        struct {
+            BinopType op;
+
+            TacVal src1;
+            TacVal src2;
+            TacVal dst;
+        } binop;
     };
 } TacInstruction;
 

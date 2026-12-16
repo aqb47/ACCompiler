@@ -82,6 +82,7 @@ static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_
             TacVal return_val = emit_tac(instructions, c_statement->ret.value);
 
             if (return_val.type == TACVAL_ERR) {
+                fprintf(stderr, "Error: TAC Emission failed\n");
                 free(instructions->arr);
                 return 2;
             }
@@ -118,6 +119,34 @@ static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
             // Add instruction
             TacInstruction instr = {.type = TACINSTRUCTION_UNARY, .unop.op = c_exp->unop->type, .unop.src = src, .unop.dst = dst};
             if (TacInstructionArray_append(instructions, instr)) {
+                fprintf(stderr, "Error: Could not add instruction to TAC instruction array for unary operation\n");
+                return (TacVal) {.type = TACVAL_ERR};
+            }
+
+            return dst;
+        }
+
+        // If expression is a binary operation
+        case(EXP_BINOP): {
+            // Two sources
+            TacVal src1 = emit_tac(instructions, c_exp->binop->lhs);
+            if (src1.type == TACVAL_ERR) {
+                return (TacVal) {.type = TACVAL_ERR};
+            }
+
+            TacVal src2 = emit_tac(instructions, c_exp->binop->rhs);
+            if (src2.type == TACVAL_ERR) {
+                return (TacVal) {.type = TACVAL_ERR};
+            }
+
+            // Destination variable
+            TacVal dst = {.type = TACVAL_VAR};
+            generate_temp_name(&dst);
+
+            // Add instruction
+            TacInstruction instr = {.type = TACINSTRUCTION_BINARY, .binop.op = c_exp->binop->type, .binop.src1 = src1, .binop.src2 = src2, .binop.dst = dst};
+            if (TacInstructionArray_append(instructions, instr)) {
+                fprintf(stderr, "Error: Could not add instruction to TAC instruction array for binary operation\n");
                 return (TacVal) {.type = TACVAL_ERR};
             }
 
@@ -150,6 +179,27 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                 }
                 
                 pretty_print_tac_val(instructions.arr[i].unop.src);
+                printf(");");
+
+                break;
+            
+            case(TACINSTRUCTION_BINARY):
+                pretty_print_tac_val(instructions.arr[i].binop.dst);
+                
+                printf("=");
+                
+                switch(instructions.arr[i].binop.op) {
+                    case(BINOP_ADD): printf("Add("); break;
+                    case(BINOP_SUB): printf("Subract("); break;
+                    case(BINOP_MUL): printf("Multiply("); break;
+                    case(BINOP_DIV): printf("Divide("); break;
+                    case(BINOP_MOD): printf("Modulus("); break;
+                }
+                
+                pretty_print_tac_val(instructions.arr[i].binop.src1);
+                printf(",");
+                pretty_print_tac_val(instructions.arr[i].binop.src2);
+
                 printf(");");
 
                 break;
