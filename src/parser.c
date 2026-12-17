@@ -46,7 +46,12 @@ static const char* tok_name(TokType type) {
         case(TOK_PLUS): return "+";
         case(TOK_ASTERISK): return "*";
         case(TOK_FSLASH): return "/";
-        case(TOK_PERCENT): return "%%";
+        case(TOK_PERCENT): return "%";
+        case(TOK_AMPERSAND): return "&";
+        case(TOK_PIPE): return "|";
+        case(TOK_CARET): return "^";
+        case(TOK_LSHIFT): return "<<";
+        case(TOK_RSHIFT): return ">>";
         case(TOK_DECREMENT): return "--";
     }
 
@@ -374,6 +379,16 @@ static void pretty_print_binop(Binop* binop) {
             printf("Divide("); break;
         case(BINOP_MOD):
             printf("Modulus("); break;
+        case(BINOP_AND):
+            printf("And("); break;
+        case(BINOP_OR):
+            printf("Or("); break;
+        case(BINOP_XOR):
+            printf("Xor("); break;
+        case(BINOP_LSHIFT):
+            printf("LShift("); break;
+        case(BINOP_RSHIFT):
+            printf("RShift("); break;
     }
 
     pretty_print_expression(binop->lhs);
@@ -395,17 +410,24 @@ static void pretty_print_expression(Expression* exp) {
 }
 
 static int is_binop(TokType type) {
-    return type == TOK_PLUS || type == TOK_HYPHEN || type == TOK_ASTERISK || type == TOK_FSLASH || type == TOK_PERCENT;
+    return 
+    type == TOK_PLUS || type == TOK_HYPHEN || type == TOK_ASTERISK || type == TOK_FSLASH || type == TOK_PERCENT || 
+    type == TOK_AMPERSAND || type == TOK_PIPE || type == TOK_CARET || type == TOK_LSHIFT || type == TOK_RSHIFT;
 }
 
 static BinopType get_binoptype(TokType type) {
-    switch(type) {
-        case(TOK_PLUS): return BINOP_ADD;
-        case(TOK_HYPHEN): return BINOP_SUB;
-        case(TOK_ASTERISK): return BINOP_MUL;
-        case(TOK_FSLASH): return BINOP_DIV;
-        case(TOK_PERCENT): return BINOP_MOD;
-    }
+    if (type == TOK_PLUS) return BINOP_ADD;
+    if (type == TOK_HYPHEN) return BINOP_SUB;
+    if (type == TOK_ASTERISK) return BINOP_MUL;
+    if (type == TOK_FSLASH) return BINOP_DIV;
+    if (type == TOK_PERCENT) return BINOP_MOD;
+    if (type == TOK_PIPE) return BINOP_OR;
+    if (type == TOK_AMPERSAND) return BINOP_AND;
+    if (type == TOK_CARET) return BINOP_XOR;
+    if (type == TOK_LSHIFT) return BINOP_LSHIFT;
+    if (type == TOK_RSHIFT) return BINOP_RSHIFT;
+
+    return -1;
 }
 
 static int precedence(TokType type) {
@@ -416,6 +438,10 @@ static int precedence(TokType type) {
         case(TOK_ASTERISK): return 100;
         case(TOK_FSLASH): return 100;
         case(TOK_PERCENT): return 100;
+
+        case(TOK_AMPERSAND): return 50;
+        case(TOK_CARET): return 40;
+        case(TOK_PIPE): return 30;
 
         default: return -1;
     }

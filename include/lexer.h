@@ -28,6 +28,13 @@ typedef enum {
     TOK_FSLASH,
     TOK_PERCENT,
 
+    TOK_PIPE, // |
+    TOK_AMPERSAND, // &
+    TOK_CARET, // ^
+
+    TOK_LSHIFT, // <<
+    TOK_RSHIFT, // >>
+
     TOK_INT,
     TOK_VOID,
     TOK_RETURN,

@@ -42,7 +42,12 @@ typedef enum {
     BINOP_SUB,
     BINOP_MUL,
     BINOP_DIV,
-    BINOP_MOD
+    BINOP_MOD,
+    BINOP_OR,
+    BINOP_AND,
+    BINOP_XOR,
+    BINOP_LSHIFT,
+    BINOP_RSHIFT
 } BinopType;
 
 struct Binop {

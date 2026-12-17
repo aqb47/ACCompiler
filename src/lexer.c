@@ -8,6 +8,7 @@
 
 static char* get_file_string(const char* path);
 static TokType get_char_toktype(char c);
+static TokType get_two_char_toktype(char c1, char c2);
 
 // Get malloc'd buffer from file
 static char* get_file_string(const char* path) {
@@ -76,10 +77,22 @@ static TokType get_char_toktype(char c) {
         case('/'): return TOK_FSLASH;
         case('%'): return TOK_PERCENT;
 
+        case('|'): return TOK_PIPE;
+        case('&'): return TOK_AMPERSAND;
+        case('^'): return TOK_CARET;
+
         case(';'): return TOK_SEMI;
 
         case('\0'): return TOK_EOF;
     }
+
+    return TOK_ERR;
+}
+
+static TokType get_two_char_toktype(char c1, char c2) {
+    if (c1 == '-' && c2 == '-') return TOK_DECREMENT;
+    if (c1 == '<' && c2 == '<') return TOK_LSHIFT;
+    if (c1 == '>' && c2 == '>') return TOK_RSHIFT;
 
     return TOK_ERR;
 }
@@ -108,35 +121,32 @@ int get_token_list(Lexer* lexer, const char* path) {
         }
 
         // We might have a token
-        int is_identifier = 0;
+        int is_single_char_token = 0, is_double_char_token = 0;
         int has_digit = 0, has_alpha = 0;
 
         Token cur_token = {.row = row, .col = col};
 
-        is_identifier = get_char_toktype(file_string[idx]) == TOK_ERR;
+        is_single_char_token = get_char_toktype(file_string[idx]) != TOK_ERR;
+        is_double_char_token = get_two_char_toktype(file_string[idx], file_string[idx + 1]) != TOK_ERR;
 
+        // Double character token
+        if (is_double_char_token) {
+            cur_token.type = get_two_char_toktype(file_string[idx], file_string[idx + 1]);
+
+            idx += 2;
+            col += 2;
+        }
         // Single character token
-        if (!is_identifier) { 
+        else if (is_single_char_token) { 
             cur_token.type = get_char_toktype(file_string[idx]);
-            
-            // In case of a single hyphen (-), another hyphen as the next character would indicate a decrement operator (--)
-            if (cur_token.type == TOK_HYPHEN) {
-                if (get_char_toktype(file_string[idx + 1]) == TOK_HYPHEN) {
-                    cur_token.type = TOK_DECREMENT;
-                    
-                    idx++;
-                    col++;
-                }
-            }
 
             idx++;
             col++;
         }
-
         // Check for invalid character at start of identifier
-        else if (is_identifier && !(isalnum((unsigned char) file_string[idx]) || file_string[idx] == '_')) {
+        else if (is_single_char_token && !(isalnum((unsigned char) file_string[idx]) || file_string[idx] == '_')) {
             cur_token.type = TOK_ERR;
-            is_identifier = 0;
+            is_single_char_token = 0;
             fprintf(stderr, "Error: Illegal character '%c' at start of identifier\n", file_string[idx]);
         }
 
@@ -144,7 +154,8 @@ int get_token_list(Lexer* lexer, const char* path) {
         char text[TOKEN_IDENTIFIER_LENGTH + 1];
         memset(text, 0, TOKEN_IDENTIFIER_LENGTH + 1);
 
-        if (is_identifier) {
+        // Identifier/keyword token
+        if (!is_single_char_token && !is_double_char_token) {
             int i;
 
             // Keep going through string while we have alphanumeric character or '_'
@@ -239,6 +250,13 @@ void print_token_list(TokArray token_list) {
             case(TOK_ASTERISK): printf("* "); break;
             case(TOK_FSLASH): printf("/ "); break;
             case(TOK_PERCENT): printf("%% "); break;
+
+            case(TOK_PIPE): printf("| "); break;
+            case(TOK_AMPERSAND): printf("& "); break;
+            case(TOK_CARET): printf("^ "); break;
+
+            case(TOK_LSHIFT): printf(">> "); break;
+            case(TOK_RSHIFT): printf("<< "); break;
 
             case(TOK_SEMI): printf("; "); break;
             
