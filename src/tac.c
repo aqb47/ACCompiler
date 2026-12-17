@@ -190,7 +190,7 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                 
                 switch(instructions.arr[i].binop.op) {
                     case(BINOP_ADD): printf("Add("); break;
-                    case(BINOP_SUB): printf("Subract("); break;
+                    case(BINOP_SUB): printf("Subtract("); break;
                     case(BINOP_MUL): printf("Multiply("); break;
                     case(BINOP_DIV): printf("Divide("); break;
                     case(BINOP_MOD): printf("Modulus("); break;

@@ -115,11 +115,54 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
 
                 if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src, .mov.dst = dst}) ||
                     AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_UNARY, .unop.op = op, .unop.dst = dst})) {
-                        fprintf(stderr, "Error: Could not add instruction to asm instruction list\n");
+                        fprintf(stderr, "Error: Could not add unary operation instruction to asm instruction list\n");
                         
                         free(instructions->arr);
                         return 4;
                     }
+
+                break;
+            }
+
+            case(TACINSTRUCTION_BINARY): {
+                AsmOperand src1 = get_asm_operand(tac_instructions->arr[i].binop.src1);
+                AsmOperand src2 = get_asm_operand(tac_instructions->arr[i].binop.src2);
+                AsmOperand dst = get_asm_operand(tac_instructions->arr[i].binop.dst);
+                
+                BinopType op = tac_instructions->arr[i].binop.op;
+
+                // For add, sub, mul
+                if (op != BINOP_DIV && op != BINOP_MOD) {
+                    if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src1, .mov.dst = dst}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_BINARY, .binop.op = op, .binop.src = src2, .binop.dst = dst})) {
+                            fprintf(stderr, "Error: Could not add binary operation instruction to asm instruction list\n");
+                        
+                            free(instructions->arr);
+                            return 5;
+                    }
+                }
+
+                // For div, mod
+                else {
+                    AsmOperand src_reg = {.type = OP_REG};
+
+                    if (op == BINOP_DIV) {
+                        src_reg.reg_type = AX;
+                    }
+                    else if (op == BINOP_MOD) {
+                        src_reg.reg_type = DX;
+                    }
+
+                    if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src1, .mov.dst = (AsmOperand) {.type = OP_REG, .reg_type = AX}}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_CDQ}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_IDIV, .divisor = src2}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src_reg, .mov.dst = dst})) {
+                            fprintf(stderr, "Error: Could not add division instruction to asm instruction list\n");
+                        
+                            free(instructions->arr);
+                            return 6;
+                    }
+                }
 
                 break;
             }
@@ -172,6 +215,24 @@ static void replace_pseudoregisters(AsmInstructionArray* instructions) {
                 }
 
                 break;
+            
+            case(INSTRUCTION_BINARY):
+                if (instructions->arr[i].binop.src.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].binop.src);
+                }
+
+                if (instructions->arr[i].binop.dst.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].binop.dst);
+                }
+
+                break;
+
+            case(INSTRUCTION_IDIV):
+                if (instructions->arr[i].divisor.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].divisor);
+                }
+
+                break;
 
             default: break;
         }
@@ -192,6 +253,52 @@ static int fix_invalid_instructions(AsmInstructionArray* instructions) {
                     fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
 
                     return 1;
+                }
+            }
+        }
+        if (instructions->arr[i].type == INSTRUCTION_BINARY) {
+            BinopType op = instructions->arr[i].binop.op;
+            AsmOperand src = instructions->arr[i].binop.src;
+            AsmOperand dst = instructions->arr[i].binop.dst;
+
+            if ((op == BINOP_ADD || op == BINOP_SUB) && (src.type == OP_STACK && dst.type == OP_STACK)) {
+                // Add/Sub(src, dst) -> Mov(src, Reg(R10)), Add/Sub(Reg(R10), dst)
+                AsmOperand reg = (AsmOperand) {.type = OP_REG, .reg_type = R10};
+
+                instructions->arr[i].binop.src = reg;
+
+                if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src, .mov.dst = reg}, i)) {
+                    fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
+
+                    return 2;
+                }
+            }
+            else if (op == BINOP_MUL && dst.type == OP_STACK) {
+                // Imul(src, dst) -> Mov(dst, R11), Imul(src, R11), Mov(R11, dst)
+                AsmOperand reg = (AsmOperand) {.type = OP_REG, .reg_type = R11};
+
+                instructions->arr[i].binop.dst = reg;
+
+                if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = dst, .mov.dst = reg}, i) ||
+                    AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = reg, .mov.dst = dst}, i + 2)) {
+                    fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
+
+                    return 3;
+                }
+            }
+        }
+        if (instructions->arr[i].type == INSTRUCTION_IDIV) {
+            if (instructions->arr[i].divisor.type == OP_IMM) {
+                // Idiv(div) -> Mov(div, R10), Idiv(R10)
+                AsmOperand reg = (AsmOperand) {.type = OP_REG, .reg_type = R10};
+                AsmOperand div = instructions->arr[i].divisor;
+
+                instructions->arr[i].divisor = reg;
+
+                if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = div, .mov.dst = reg}, i)) {
+                    fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
+
+                    return 4;
                 }
             }
         }
@@ -216,8 +323,10 @@ static void pretty_print_operand(AsmOperand operand) {
         
         case(OP_REG):
             switch(operand.reg_type) {
+                case(R11): printf("R11"); break;
                 case(R10): printf("R10"); break;
                 case(AX): printf("AX"); break;
+                case(DX): printf("DX"); break;
             }
             break;
 
@@ -243,7 +352,7 @@ static void pretty_print_asm_instructions(AsmInstructionArray instructions) {
                 break;
 
             case(INSTRUCTION_RET):
-                printf("Ret");
+                printf("Ret;");
                 break;
             
             case(INSTRUCTION_UNARY):
@@ -254,6 +363,34 @@ static void pretty_print_asm_instructions(AsmInstructionArray instructions) {
 
                 pretty_print_operand(instructions.arr[i].unop.dst);
                 printf("); ");
+                break;
+
+            case(INSTRUCTION_BINARY):
+                switch(instructions.arr[i].binop.op) {
+                    case(BINOP_ADD): printf("Addl("); break;
+                    case(BINOP_SUB): printf("Subl("); break;
+                    case(BINOP_MUL): printf("Imul("); break;
+
+                    default: break;
+                }
+
+                pretty_print_operand(instructions.arr[i].binop.src);
+                printf(",");
+                pretty_print_operand(instructions.arr[i].binop.dst);
+                printf("); ");
+
+                break;
+
+            case(INSTRUCTION_CDQ):
+                printf("CDQ; ");
+                break;
+            
+            case(INSTRUCTION_IDIV):
+                printf("Idiv(");
+
+                pretty_print_operand(instructions.arr[i].divisor);
+                printf("); ");
+
                 break;
         }
     }

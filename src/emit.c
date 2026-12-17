@@ -58,6 +58,26 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
 
             break;
 
+        case(INSTRUCTION_BINARY):
+            switch(instruction.binop.op) {
+                case(BINOP_ADD): fprintf(file, "addl "); break;
+                case(BINOP_SUB): fprintf(file, "subl "); break;
+                case(BINOP_MUL): fprintf(file, "imull "); break;
+
+                default: break;
+            }
+
+            emit_operand(instruction.binop.src, file); fprintf(file, ", "); emit_operand(instruction.binop.dst, file);
+            break;
+
+        case(INSTRUCTION_IDIV):
+            fprintf(file, "idivl "); emit_operand(instruction.divisor, file);
+            break;
+
+        case(INSTRUCTION_CDQ):
+            fprintf(file, "cdq");
+            break;
+
         case(INSTRUCTION_RET):
             fprintf(file, "movq %%rbp, %%rsp\n\tpopq %%rbp\n\tret"); // Function epilogue
             break;
@@ -73,6 +93,8 @@ static void emit_operand(AsmOperand operand, FILE* file) {
         case(OP_REG):
             switch(operand.reg_type) {
                 case(R10): fprintf(file, "%%r10d"); break;
+                case(R11): fprintf(file, "%%r11d"); break;
+                case(DX): fprintf(file, "%%edx"); break;
                 case(AX): fprintf(file, "%%eax"); break;
             }
             break;

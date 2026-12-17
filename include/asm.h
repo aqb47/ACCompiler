@@ -11,7 +11,11 @@
 
 typedef enum {
     AX,
-    R10
+    DX,
+
+    // scratch registers
+    R10,
+    R11
 } RegType;
 
 typedef enum {
@@ -26,6 +30,9 @@ typedef enum {
     INSTRUCTION_MOV,
     INSTRUCTION_RET,
     INSTRUCTION_UNARY,
+    INSTRUCTION_BINARY,
+    INSTRUCTION_IDIV,
+    INSTRUCTION_CDQ,
     INSTRUCTION_ALLOCATESTACK
 } AsmInstructionType;
 
@@ -55,6 +62,14 @@ typedef struct {
             UnopType op;
             AsmOperand dst;
         } unop;
+
+        struct {
+            BinopType op; // No BINOP_MOD, BINOP_DIV
+            AsmOperand src;
+            AsmOperand dst; // dst = op(dst, src)
+        } binop;
+
+        AsmOperand divisor; // For idiv
     };
 } AsmInstruction;
 
