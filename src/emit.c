@@ -73,7 +73,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
             }
 
             // Using CX as the source operand for a shift instruction means it's used as a count, so we use 8 bit version
-            if ((instruction.binop.op == BINOP_LSHIFT || instruction.binop.op == BINOP_RSHIFT) && instruction.binop.src.reg_type == CX) {
+            if ((instruction.binop.op == BINOP_LSHIFT || instruction.binop.op == BINOP_RSHIFT) && (instruction.binop.src.type == OP_REG && instruction.binop.src.reg_type == CX)) {
                 emit_operand(instruction.binop.src, file, 8); fprintf(file, ", "); emit_operand(instruction.binop.dst, file, 32);    
             }
             else { 

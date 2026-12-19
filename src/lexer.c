@@ -121,7 +121,7 @@ int get_token_list(Lexer* lexer, const char* path) {
         }
 
         // We might have a token
-        int is_single_char_token = 0, is_double_char_token = 0;
+        int is_single_char_token = 0, is_double_char_token = 0, is_identifier = 0;
         int has_digit = 0, has_alpha = 0;
 
         Token cur_token = {.row = row, .col = col};
@@ -144,18 +144,18 @@ int get_token_list(Lexer* lexer, const char* path) {
             col++;
         }
         // Check for invalid character at start of identifier
-        else if (is_single_char_token && !(isalnum((unsigned char) file_string[idx]) || file_string[idx] == '_')) {
+        else if (!(isalnum((unsigned char) file_string[idx]) || file_string[idx] == '_')) {
             cur_token.type = TOK_ERR;
-            is_single_char_token = 0;
             fprintf(stderr, "Error: Illegal character '%c' at start of identifier\n", file_string[idx]);
         }
+        else is_identifier = 1;
 
         // Buffer for identifier name
         char text[TOKEN_IDENTIFIER_LENGTH + 1];
         memset(text, 0, TOKEN_IDENTIFIER_LENGTH + 1);
 
         // Identifier/keyword token
-        if (!is_single_char_token && !is_double_char_token) {
+        if (is_identifier) {
             int i;
 
             // Keep going through string while we have alphanumeric character or '_'
@@ -255,8 +255,8 @@ void print_token_list(TokArray token_list) {
             case(TOK_AMPERSAND): printf("& "); break;
             case(TOK_CARET): printf("^ "); break;
 
-            case(TOK_LSHIFT): printf(">> "); break;
-            case(TOK_RSHIFT): printf("<< "); break;
+            case(TOK_LSHIFT): printf("<< "); break;
+            case(TOK_RSHIFT): printf(">> "); break;
 
             case(TOK_SEMI): printf("; "); break;
             
