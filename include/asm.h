@@ -15,7 +15,8 @@ typedef enum {
 
     // scratch registers
     R10,
-    R11
+    R11,
+    CX
 } RegType;
 
 typedef enum {

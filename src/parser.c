@@ -439,6 +439,9 @@ static int precedence(TokType type) {
         case(TOK_FSLASH): return 100;
         case(TOK_PERCENT): return 100;
 
+        case(TOK_LSHIFT): return 80;
+        case(TOK_RSHIFT): return 80;
+
         case(TOK_AMPERSAND): return 50;
         case(TOK_CARET): return 40;
         case(TOK_PIPE): return 30;

@@ -5,7 +5,7 @@
 
 static void emit_function(AsmFunction* function, FILE* file);
 static void emit_instruction(AsmInstruction instruction, FILE* file);
-static void emit_operand(AsmOperand operand, FILE* file);
+static void emit_operand(AsmOperand operand, FILE* file, int bits);
 
 int emit_assembly(AsmProgram* program, const char* path) {
     // Open file
@@ -45,7 +45,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
             break;
 
         case(INSTRUCTION_MOV):
-            fprintf(file, "movl "); emit_operand(instruction.mov.src, file); fprintf(file, ", "); emit_operand(instruction.mov.dst, file);
+            fprintf(file, "movl "); emit_operand(instruction.mov.src, file, 32); fprintf(file, ", "); emit_operand(instruction.mov.dst, file, 32);
             break;
 
         case(INSTRUCTION_UNARY):
@@ -54,7 +54,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
                 case(UNOP_COMPLEMENT): fprintf(file, "notl "); break;
             }
 
-            emit_operand(instruction.unop.dst, file);
+            emit_operand(instruction.unop.dst, file, 32);
 
             break;
 
@@ -63,15 +63,27 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
                 case(BINOP_ADD): fprintf(file, "addl "); break;
                 case(BINOP_SUB): fprintf(file, "subl "); break;
                 case(BINOP_MUL): fprintf(file, "imull "); break;
+                case(BINOP_AND): fprintf(file, "andl "); break;
+                case(BINOP_OR): fprintf(file, "orl "); break;
+                case(BINOP_XOR): fprintf(file, "xorl "); break;
+                case(BINOP_LSHIFT): fprintf(file, "sall "); break;
+                case(BINOP_RSHIFT): fprintf(file, "sarl "); break;
 
                 default: break;
             }
 
-            emit_operand(instruction.binop.src, file); fprintf(file, ", "); emit_operand(instruction.binop.dst, file);
+            // Using CX as the source operand for a shift instruction means it's used as a count, so we use 8 bit version
+            if ((instruction.binop.op == BINOP_LSHIFT || instruction.binop.op == BINOP_RSHIFT) && instruction.binop.src.reg_type == CX) {
+                emit_operand(instruction.binop.src, file, 8); fprintf(file, ", "); emit_operand(instruction.binop.dst, file, 32);    
+            }
+            else { 
+                emit_operand(instruction.binop.src, file, 32); fprintf(file, ", "); emit_operand(instruction.binop.dst, file, 32);
+            }
+
             break;
 
         case(INSTRUCTION_IDIV):
-            fprintf(file, "idivl "); emit_operand(instruction.divisor, file);
+            fprintf(file, "idivl "); emit_operand(instruction.divisor, file, 32);
             break;
 
         case(INSTRUCTION_CDQ):
@@ -84,7 +96,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
     }
 }
 
-static void emit_operand(AsmOperand operand, FILE* file) {
+static void emit_operand(AsmOperand operand, FILE* file, int bits) {
     switch(operand.type) {
         case(OP_IMM):
             fprintf(file, "$%d", operand.val);
@@ -96,6 +108,12 @@ static void emit_operand(AsmOperand operand, FILE* file) {
                 case(R11): fprintf(file, "%%r11d"); break;
                 case(DX): fprintf(file, "%%edx"); break;
                 case(AX): fprintf(file, "%%eax"); break;
+
+                case(CX): 
+                    if (bits == 8) fprintf(file, "%%cl");
+                    if (bits == 32) fprintf(file, "%%ecx");
+
+                    break;
             }
             break;
         
