@@ -19,6 +19,25 @@ static int fix_invalid_instructions(AsmInstructionArray* instructions);
 
 static void pretty_print_asm_instructions(AsmInstructionArray instructions);
 static void pretty_print_operand(AsmOperand operand);
+static void pretty_print_cc(ConditionCode cc);
+
+static ConditionCode get_cc(BinopType type);
+static int is_conditional(BinopType type);
+
+static ConditionCode get_cc(BinopType type) {
+    if (type == BINOP_EQUAL) return E;
+    if (type == BINOP_NOTEQUAL) return NE;
+    if (type == BINOP_LESSTHAN) return L;
+    if (type == BINOP_LESSTHANOREQUAL) return LE;
+    if (type == BINOP_GREATERTHAN) return G;
+    if (type == BINOP_GREATERTHANOREQUAL) return GE;
+
+    return -1;
+}
+
+static int is_conditional(BinopType type) {
+    return ((int) get_cc(type)) != -1;
+}
 
 AsmProgram* get_asm_ast(TacProgram* tac_ast) {
     // Pass 1: Produce assembly AST, refer to temporary variables directly with pseudoregisters
@@ -113,13 +132,25 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
                 AsmOperand dst = get_asm_operand(tac_instructions->arr[i].unop.dst);
                 UnopType op = tac_instructions->arr[i].unop.op;
 
-                if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src, .mov.dst = dst}) ||
-                    AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_UNARY, .unop.op = op, .unop.dst = dst})) {
-                        fprintf(stderr, "Error: Could not add unary operation instruction to asm instruction list\n");
-                        
+                if (op == UNOP_LOGNOT) {
+                    if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_CMP, .cmp.src = (AsmOperand) {.type = OP_IMM, .val = 0}, .cmp.dst = src}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = (AsmOperand) {.type = OP_IMM, .val = 0}, .mov.dst = dst}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_SETCC, .set_cc.cc = E, .set_cc.operand = dst})) {
+                        fprintf(stderr, "Error: Could not add conditional binary unary instruction to asm instruction list\n");
+                    
                         free(instructions->arr);
                         return 4;
                     }
+                }
+                else {
+                    if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src, .mov.dst = dst}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_UNARY, .unop.op = op, .unop.dst = dst})) {
+                        fprintf(stderr, "Error: Could not add unary operation instruction to asm instruction list\n");
+                        
+                        free(instructions->arr);
+                        return 5;
+                    }
+                }
 
                 break;
             }
@@ -131,14 +162,25 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
                 
                 BinopType op = tac_instructions->arr[i].binop.op;
 
+                // For conditionals
+                if (is_conditional(op)) {
+                    if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_CMP, .cmp.src = src2, .cmp.dst = src1}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = (AsmOperand) {.type = OP_IMM, .val = 0}, .mov.dst = dst}) ||
+                        AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_SETCC, .set_cc.cc = get_cc(op), .set_cc.operand = dst})) {
+                        fprintf(stderr, "Error: Could not add conditional binary operation instruction to asm instruction list\n");
+                    
+                        free(instructions->arr);
+                        return 6;
+                    }
+                }
                 // For add, sub, mul and bitwise operators
-                if (op != BINOP_DIV && op != BINOP_MOD) {
+                else if (op != BINOP_DIV && op != BINOP_MOD) {
                     if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src1, .mov.dst = dst}) ||
                         AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_BINARY, .binop.op = op, .binop.src = src2, .binop.dst = dst})) {
-                            fprintf(stderr, "Error: Could not add binary operation instruction to asm instruction list\n");
-                        
-                            free(instructions->arr);
-                            return 5;
+                        fprintf(stderr, "Error: Could not add binary operation instruction to asm instruction list\n");
+                    
+                        free(instructions->arr);
+                        return 7;
                     }
                 }
 
@@ -157,11 +199,73 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
                         AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_CDQ}) ||
                         AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_IDIV, .divisor = src2}) ||
                         AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src_reg, .mov.dst = dst})) {
-                            fprintf(stderr, "Error: Could not add division instruction to asm instruction list\n");
-                        
-                            free(instructions->arr);
-                            return 6;
+                        fprintf(stderr, "Error: Could not add division instruction to asm instruction list\n");
+                    
+                        free(instructions->arr);
+                        return 8;
                     }
+                }
+
+                break;
+            }
+
+            case(TACINSTRUCTION_JUMP): {
+                AsmInstruction jmp_instr = {.type = INSTRUCTION_JMP};
+                strncpy(jmp_instr.jmp.identifier, tac_instructions->arr[i].unconditional_jump.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+                if (AsmInstructionArray_append(instructions, jmp_instr)) {
+                    fprintf(stderr, "Error: Could not add unconditional jump instruction to asm instruction list\n");
+
+                    free(instructions->arr);
+                    return 9;
+                }
+
+                break;
+            }
+
+            case(TACINSTRUCTION_JUMPIFZERO): // Fall through
+            case(TACINSTRUCTION_JUMPIFNOTZERO): {
+                ConditionCode cc = tac_instructions->arr[i].type == TACINSTRUCTION_JUMPIFZERO? E : NE;
+
+                AsmInstruction cmp_instr = {.type = INSTRUCTION_CMP, .cmp.src = (AsmOperand) {.type = OP_IMM, .val = 0}, .cmp.dst = get_asm_operand(tac_instructions->arr[i].conditional_jump.condition)};
+                AsmInstruction jmp_instr = {.type = INSTRUCTION_JMPCC, .jmp_cc.cc = cc};
+                strncpy(jmp_instr.jmp_cc.identifier, tac_instructions->arr[i].conditional_jump.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+                if (AsmInstructionArray_append(instructions, cmp_instr) ||
+                    AsmInstructionArray_append(instructions, jmp_instr)) {
+                    fprintf(stderr, "Error: Could not add conditional jump instruction to asm instruction list\n");
+
+                    free(instructions->arr);
+                    return 10;
+                }
+
+                break;
+            }
+
+            case(TACINSTRUCTION_LABEL): {
+                AsmInstruction label_instr = {.type = INSTRUCTION_LABEL};
+                strncpy(label_instr.label.identifier, tac_instructions->arr[i].label.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+                if (AsmInstructionArray_append(instructions, label_instr)) {
+                    fprintf(stderr, "Error: Could not add label to asm instruction list\n");
+
+                    free(instructions->arr);
+                    return 11;
+                }
+
+                break;
+            }
+
+            case(TACINSTRUCTION_COPY): {
+                AsmInstruction mov_insr = {.type = INSTRUCTION_MOV};
+                mov_insr.mov.src = get_asm_operand(tac_instructions->arr[i].copy.src);
+                mov_insr.mov.dst = get_asm_operand(tac_instructions->arr[i].copy.dst);
+
+                if (AsmInstructionArray_append(instructions, mov_insr)) {
+                    fprintf(stderr, "Error: Could not add mov instruction to asm instruction list\n");
+
+                    free(instructions->arr);
+                    return 12;
                 }
 
                 break;
@@ -230,6 +334,24 @@ static void replace_pseudoregisters(AsmInstructionArray* instructions) {
             case(INSTRUCTION_IDIV):
                 if (instructions->arr[i].divisor.type == OP_PSEUDO) {
                     put_concrete_adress(&instructions->arr[i].divisor);
+                }
+
+                break;
+            
+            case(INSTRUCTION_CMP):
+                if (instructions->arr[i].cmp.src.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].cmp.src);
+                }
+
+                if (instructions->arr[i].cmp.dst.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].cmp.dst);
+                }
+
+                break;
+
+            case(INSTRUCTION_SETCC):
+                if (instructions->arr[i].set_cc.operand.type == OP_PSEUDO) {
+                    put_concrete_adress(&instructions->arr[i].set_cc.operand);
                 }
 
                 break;
@@ -303,6 +425,37 @@ static int fix_invalid_instructions(AsmInstructionArray* instructions) {
             }
         }
 
+        if (instructions->arr[i].type == INSTRUCTION_CMP) {
+            AsmOperand src = instructions->arr[i].cmp.src;
+            AsmOperand dst = instructions->arr[i].cmp.dst;
+            AsmOperand reg = {.type = OP_REG};
+
+            if (src.type == OP_STACK && dst.type == OP_STACK) {
+                // Cmp(src, dst) -> Mov(src, Reg(R10)), Cmp(Reg(R10), dst)
+                reg.reg_type = R10;
+
+                instructions->arr[i].cmp.src = reg;
+
+                if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src, .mov.dst = reg}, i)) {
+                    fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
+
+                    return 5;
+                }
+            }
+            else if (dst.type == OP_IMM) {
+                // Cmp(src, dst) -> Mov(dst, Reg(R11)), Cmp(src, Reg(R11))
+                reg.reg_type = R11;
+
+                instructions->arr[i].cmp.dst = reg;
+
+                if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = dst, .mov.dst = reg}, i)) {
+                    fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
+
+                    return 6;
+                }
+            }
+        }
+
         if (instructions->arr[i].type == INSTRUCTION_IDIV) {
             if (instructions->arr[i].divisor.type == OP_IMM) {
                 // Idiv(div) -> Mov(div, R10), Idiv(R10)
@@ -314,7 +467,7 @@ static int fix_invalid_instructions(AsmInstructionArray* instructions) {
                 if (AsmInstructionArray_insert(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = div, .mov.dst = reg}, i)) {
                     fprintf(stderr, "Error: Could not insert instruction in asm instruction list\n");
 
-                    return 4;
+                    return 7;
                 }
             }
         }
@@ -353,6 +506,17 @@ static void pretty_print_operand(AsmOperand operand) {
     }
 }
 
+static void pretty_print_cc(ConditionCode cc) {
+    switch(cc) {
+        case(E): printf("E"); break;
+        case(NE): printf("NE"); break;
+        case(L): printf("L"); break;
+        case(LE): printf("LE"); break;
+        case(G): printf("G"); break;
+        case(GE): printf("GE"); break;
+    }
+}
+
 static void pretty_print_asm_instructions(AsmInstructionArray instructions) {
     for (int i = 0; i < instructions.size; i++) {
         switch(instructions.arr[i].type) {
@@ -376,6 +540,8 @@ static void pretty_print_asm_instructions(AsmInstructionArray instructions) {
                 switch(instructions.arr[i].unop.op) {
                     case(UNOP_NEGATE): printf("Neg("); break;
                     case(UNOP_COMPLEMENT): printf("Not("); break;
+
+                    default: break;
                 }
 
                 pretty_print_operand(instructions.arr[i].unop.dst);
@@ -414,6 +580,43 @@ static void pretty_print_asm_instructions(AsmInstructionArray instructions) {
 
                 pretty_print_operand(instructions.arr[i].divisor);
                 printf("); ");
+
+                break;
+
+            case(INSTRUCTION_CMP):
+                printf("Cmp(");
+
+                pretty_print_operand(instructions.arr[i].cmp.src);
+                printf(",");
+                pretty_print_operand(instructions.arr[i].cmp.dst);
+                printf(");");
+
+                break;
+
+            case(INSTRUCTION_JMP):
+                printf("Jmp('%s');", instructions.arr[i].jmp.identifier);
+                break;
+
+            case(INSTRUCTION_JMPCC):
+                printf("JmpCC(");
+
+                pretty_print_cc(instructions.arr[i].jmp_cc.cc);
+                printf(",'%s');", instructions.arr[i].jmp_cc.identifier);
+                
+                break;
+            
+            case(INSTRUCTION_LABEL):
+                printf("Label('%s')", instructions.arr[i].label.identifier);
+                break;
+            
+            case(INSTRUCTION_SETCC):
+                printf("SetCC(");
+
+                pretty_print_cc(instructions.arr[i].set_cc.cc);
+                printf(",");
+                pretty_print_operand(instructions.arr[i].set_cc.operand);
+
+                printf(");");
 
                 break;
         }

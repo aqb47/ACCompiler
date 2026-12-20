@@ -10,6 +10,15 @@
 #include <stdlib.h>
 
 typedef enum {
+    E, // equal
+    NE, // not equal
+    L, // less than
+    LE, // less than or equal
+    G, // greater than
+    GE // greater than or equal
+} ConditionCode;
+
+typedef enum {
     AX,
     DX,
 
@@ -32,6 +41,11 @@ typedef enum {
     INSTRUCTION_RET,
     INSTRUCTION_UNARY,
     INSTRUCTION_BINARY,
+    INSTRUCTION_CMP,
+    INSTRUCTION_JMP,
+    INSTRUCTION_JMPCC,
+    INSTRUCTION_SETCC,
+    INSTRUCTION_LABEL,
     INSTRUCTION_IDIV,
     INSTRUCTION_CDQ,
     INSTRUCTION_ALLOCATESTACK
@@ -71,6 +85,29 @@ typedef struct {
         } binop;
 
         AsmOperand divisor; // For idiv
+
+        struct {
+            AsmOperand src;
+            AsmOperand dst;
+        } cmp;
+
+        struct {
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } label;
+
+        struct {
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } jmp;
+
+        struct {
+            ConditionCode cc;
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } jmp_cc;
+
+        struct {
+            ConditionCode cc;
+            AsmOperand operand;
+        } set_cc;
     };
 } AsmInstruction;
 
