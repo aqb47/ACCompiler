@@ -6,6 +6,7 @@
 static void emit_function(AsmFunction* function, FILE* file);
 static void emit_instruction(AsmInstruction instruction, FILE* file);
 static void emit_operand(AsmOperand operand, FILE* file, int bits);
+static void emit_cc(ConditionCode cc, FILE* file);
 
 int emit_assembly(AsmProgram* program, const char* path) {
     // Open file
@@ -41,7 +42,7 @@ static void emit_function(AsmFunction* function, FILE* file) {
 static void emit_instruction(AsmInstruction instruction, FILE* file) {
     switch(instruction.type) {
         case(INSTRUCTION_ALLOCATESTACK):
-            fprintf(file, "pushq %%rbp\n\tmovq %%rsp, %%rbp\n\tsubq $%d, %%rsp", instruction.bytes); // Function prologue
+            fprintf(file, "pushq %%rbp\n\tmovq %%rsp, %%rbp\n\tsubq $%d, %%rsp\n", instruction.bytes); // Function prologue
             break;
 
         case(INSTRUCTION_MOV):
@@ -52,6 +53,7 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
             switch(instruction.unop.op) {
                 case(UNOP_NEGATE): fprintf(file, "negl "); break;
                 case(UNOP_COMPLEMENT): fprintf(file, "notl "); break;
+                default: break;
             }
 
             emit_operand(instruction.unop.dst, file, 32);
@@ -80,6 +82,8 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
                 emit_operand(instruction.binop.src, file, 32); fprintf(file, ", "); emit_operand(instruction.binop.dst, file, 32);
             }
 
+            fprintf(file, "\n");
+
             break;
 
         case(INSTRUCTION_IDIV):
@@ -90,8 +94,30 @@ static void emit_instruction(AsmInstruction instruction, FILE* file) {
             fprintf(file, "cdq");
             break;
 
+        case(INSTRUCTION_CMP):
+            fprintf(file, "cmpl "); emit_operand(instruction.cmp.src, file, 32); fprintf(file, ", "); emit_operand(instruction.cmp.dst, file, 32); fprintf(file, "\n");
+            break;
+        
+        case(INSTRUCTION_JMP):
+            fprintf(file, "jmp .L%s", instruction.jmp.identifier); fprintf(file, "\n");
+            break;
+        
+        case(INSTRUCTION_JMPCC):
+            fprintf(file, "j"); emit_cc(instruction.jmp_cc.cc, file); fprintf(file, " .L%s", instruction.jmp_cc.identifier); fprintf(file, "\n");
+            break;
+
+        case(INSTRUCTION_LABEL):
+            fprintf(file, ".L%s:", instruction.label.identifier);
+            break;
+
+        case(INSTRUCTION_SETCC):
+            fprintf(file, "set"); emit_cc(instruction.set_cc.cc, file); fprintf(file, " ");
+
+            emit_operand(instruction.set_cc.operand, file, 8);
+            break;
+
         case(INSTRUCTION_RET):
-            fprintf(file, "movq %%rbp, %%rsp\n\tpopq %%rbp\n\tret"); // Function epilogue
+            fprintf(file, "\n\tmovq %%rbp, %%rsp\n\tpopq %%rbp\n\tret"); // Function epilogue
             break;
     }
 }
@@ -104,10 +130,29 @@ static void emit_operand(AsmOperand operand, FILE* file, int bits) {
 
         case(OP_REG):
             switch(operand.reg_type) {
-                case(R10): fprintf(file, "%%r10d"); break;
-                case(R11): fprintf(file, "%%r11d"); break;
-                case(DX): fprintf(file, "%%edx"); break;
-                case(AX): fprintf(file, "%%eax"); break;
+                case(R10): 
+                    if (bits == 8) fprintf(file, "%%r10b");
+                    if (bits == 32) fprintf(file, "%%r10d"); 
+                    
+                    break;
+                
+                case(R11): 
+                    if (bits == 8) fprintf(file, "%%r11b");
+                    if (bits == 32) fprintf(file, "%%r11d"); 
+                    
+                    break;
+                
+                case(DX): 
+                    if (bits == 8) fprintf(file, "%%dl");   
+                    if (bits == 32) fprintf(file, "%%edx"); 
+                    
+                    break;
+                
+                case(AX): 
+                    if (bits == 8) fprintf(file, "%%al");
+                    if (bits == 32) fprintf(file, "%%eax"); 
+                    
+                    break;
 
                 case(CX): 
                     if (bits == 8) fprintf(file, "%%cl");
@@ -122,5 +167,16 @@ static void emit_operand(AsmOperand operand, FILE* file, int bits) {
             break;
 
         default: fprintf(file, "ERR");
+    }
+}
+
+static void emit_cc(ConditionCode cc, FILE* file) {
+    switch(cc) {
+        case(E): fprintf(file, "e"); break;
+        case(NE): fprintf(file, "ne"); break;
+        case(L): fprintf(file, "l"); break;
+        case(LE): fprintf(file, "le"); break;
+        case(G): fprintf(file, "g"); break;
+        case(GE): fprintf(file, "ge"); break;
     }
 }
