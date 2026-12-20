@@ -52,6 +52,15 @@ static const char* tok_name(TokType type) {
         case(TOK_CARET): return "^";
         case(TOK_LSHIFT): return "<<";
         case(TOK_RSHIFT): return ">>";
+        case(TOK_TWOAMPERSAND): return "&&";
+        case(TOK_TWOPIPE): return "||";
+        case(TOK_TWOEQUALS): return "==";
+        case(TOK_EXCLAMATIONEQUAL): return "!=";
+        case(TOK_EXCLAMATION): return "!";
+        case(TOK_LANGLE): return "<";
+        case(TOK_RANGLE): return ">";
+        case(TOK_LANGLEEQUAL): return "<=";
+        case(TOK_RANGLEEQUAL): return ">=";
         case(TOK_DECREMENT): return "--";
     }
 
@@ -213,7 +222,7 @@ static Expression* parse_factor(Lexer* lexer) {
 
         return exp;
     }
-    else if (next == TOK_HYPHEN || next == TOK_TILDE) {
+    else if (next == TOK_HYPHEN || next == TOK_TILDE || next == TOK_EXCLAMATION) {
         // Expect unary operation
         exp->type = EXP_UNOP;
         exp->unop = parse_unop(lexer);
@@ -310,6 +319,7 @@ static Unop* parse_unop(Lexer* lexer) {
     switch(unop_token.type) {
         case(TOK_HYPHEN): unop->type = UNOP_NEGATE; break;
         case(TOK_TILDE): unop->type = UNOP_COMPLEMENT; break;
+        case(TOK_EXCLAMATION): unop->type = UNOP_LOGNOT; break;
 
         default:
             fprintf(stderr, "Error: Unrecognized unary operation\n");
@@ -360,6 +370,8 @@ static void pretty_print_unop(Unop* unop) {
             printf("Complement("); break;
         case(UNOP_NEGATE):
             printf("Negate("); break;
+        case(UNOP_LOGNOT):
+            printf("LogNot("); break;
     }
 
     pretty_print_expression(unop->value);
@@ -389,6 +401,22 @@ static void pretty_print_binop(Binop* binop) {
             printf("LShift("); break;
         case(BINOP_RSHIFT):
             printf("RShift("); break;
+        case(BINOP_LOGAND):
+            printf("LogAnd("); break;
+        case(BINOP_LOGOR):
+            printf("LogOr("); break;
+        case(BINOP_EQUAL):
+            printf("Equal("); break;
+        case(BINOP_NOTEQUAL):
+            printf("NotEqual("); break;
+        case(BINOP_LESSTHAN):
+            printf("LessThan("); break;
+        case(BINOP_GREATERTHAN):
+            printf("GreaterThan("); break;
+        case(BINOP_LESSTHANOREQUAL):
+            printf("LessThanOrEqual("); break;
+        case(BINOP_GREATERTHANOREQUAL):
+            printf("GreaterThanOrEqual("); break;
     }
 
     pretty_print_expression(binop->lhs);
@@ -410,9 +438,7 @@ static void pretty_print_expression(Expression* exp) {
 }
 
 static int is_binop(TokType type) {
-    return 
-    type == TOK_PLUS || type == TOK_HYPHEN || type == TOK_ASTERISK || type == TOK_FSLASH || type == TOK_PERCENT || 
-    type == TOK_AMPERSAND || type == TOK_PIPE || type == TOK_CARET || type == TOK_LSHIFT || type == TOK_RSHIFT;
+    return (int) get_binoptype(type) != -1;
 }
 
 static BinopType get_binoptype(TokType type) {
@@ -426,6 +452,14 @@ static BinopType get_binoptype(TokType type) {
     if (type == TOK_CARET) return BINOP_XOR;
     if (type == TOK_LSHIFT) return BINOP_LSHIFT;
     if (type == TOK_RSHIFT) return BINOP_RSHIFT;
+    if (type == TOK_TWOAMPERSAND) return BINOP_LOGAND;
+    if (type == TOK_TWOPIPE) return BINOP_LOGOR;
+    if (type == TOK_TWOEQUALS) return BINOP_EQUAL;
+    if (type == TOK_EXCLAMATIONEQUAL) return BINOP_NOTEQUAL;
+    if (type == TOK_LANGLE) return BINOP_LESSTHAN;
+    if (type == TOK_RANGLE) return BINOP_GREATERTHAN;
+    if (type == TOK_LANGLEEQUAL) return BINOP_LESSTHANOREQUAL;
+    if (type == TOK_RANGLEEQUAL) return BINOP_GREATERTHANOREQUAL;
 
     return -1;
 }
@@ -445,6 +479,17 @@ static int precedence(TokType type) {
         case(TOK_AMPERSAND): return 50;
         case(TOK_CARET): return 40;
         case(TOK_PIPE): return 30;
+
+        case(TOK_LANGLE): return 70;
+        case(TOK_RANGLE): return 70;
+        case(TOK_LANGLEEQUAL): return 70;
+        case(TOK_RANGLEEQUAL): return 70;
+
+        case(TOK_TWOEQUALS): return 60;
+        case(TOK_EXCLAMATIONEQUAL): return 60;
+
+        case(TOK_TWOAMPERSAND): return 20;
+        case(TOK_TWOPIPE): return 10;
 
         default: return -1;
     }

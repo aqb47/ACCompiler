@@ -131,7 +131,7 @@ static int get_asm_instructions(AsmInstructionArray* instructions, TacInstructio
                 
                 BinopType op = tac_instructions->arr[i].binop.op;
 
-                // For add, sub, mul
+                // For add, sub, mul and bitwise operators
                 if (op != BINOP_DIV && op != BINOP_MOD) {
                     if (AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_MOV, .mov.src = src1, .mov.dst = dst}) ||
                         AsmInstructionArray_append(instructions, (AsmInstruction) {.type = INSTRUCTION_BINARY, .binop.op = op, .binop.src = src2, .binop.dst = dst})) {

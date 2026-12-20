@@ -197,8 +197,8 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                     case(BINOP_AND): printf("And("); break;
                     case(BINOP_OR): printf("Or("); break;
                     case(BINOP_XOR): printf("Xor("); break;
-                    case(BINOP_LSHIFT): printf("Lshift("); break;
-                    case(BINOP_RSHIFT): printf("Rshift("); break;
+                    case(BINOP_LSHIFT): printf("LShift("); break;
+                    case(BINOP_RSHIFT): printf("RShift("); break;
                 }
                 
                 pretty_print_tac_val(instructions.arr[i].binop.src1);

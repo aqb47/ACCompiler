@@ -13,13 +13,13 @@ typedef enum {
     TOK_IDENT,
     TOK_CONST,
 
-    TOK_LPAREN,
-    TOK_RPAREN,
+    TOK_LPAREN, // (
+    TOK_RPAREN, // )
     
-    TOK_LBRACE,
-    TOK_RBRACE,
+    TOK_LBRACE, // {
+    TOK_RBRACE, // }
 
-    TOK_HYPHEN, 
+    TOK_HYPHEN, // -
     TOK_TILDE, // ~
     TOK_DECREMENT, // --
 
@@ -34,6 +34,18 @@ typedef enum {
 
     TOK_LSHIFT, // <<
     TOK_RSHIFT, // >>
+
+    TOK_EXCLAMATION, // !
+    TOK_TWOAMPERSAND, // &&
+    TOK_TWOPIPE, // ||
+    
+    TOK_TWOEQUALS, // ==
+    TOK_EXCLAMATIONEQUAL, // !=
+
+    TOK_LANGLE, // <
+    TOK_RANGLE, // >
+    TOK_LANGLEEQUAL, // <=
+    TOK_RANGLEEQUAL, // >=
 
     TOK_INT,
     TOK_VOID,

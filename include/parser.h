@@ -29,7 +29,8 @@ struct Expression {
 
 typedef enum {
     UNOP_COMPLEMENT,
-    UNOP_NEGATE
+    UNOP_NEGATE,
+    UNOP_LOGNOT
 } UnopType;
 
 struct Unop {
@@ -43,11 +44,21 @@ typedef enum {
     BINOP_MUL,
     BINOP_DIV,
     BINOP_MOD,
+
     BINOP_OR,
     BINOP_AND,
     BINOP_XOR,
     BINOP_LSHIFT,
-    BINOP_RSHIFT
+    BINOP_RSHIFT,
+
+    BINOP_LOGAND,
+    BINOP_LOGOR,
+    BINOP_EQUAL,
+    BINOP_NOTEQUAL,
+    BINOP_LESSTHAN,
+    BINOP_GREATERTHAN,
+    BINOP_LESSTHANOREQUAL,
+    BINOP_GREATERTHANOREQUAL
 } BinopType;
 
 struct Binop {

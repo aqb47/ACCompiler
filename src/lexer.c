@@ -81,6 +81,10 @@ static TokType get_char_toktype(char c) {
         case('&'): return TOK_AMPERSAND;
         case('^'): return TOK_CARET;
 
+        case('!'): return TOK_EXCLAMATION;
+        case('<'): return TOK_LANGLE;
+        case('>'): return TOK_RANGLE;
+
         case(';'): return TOK_SEMI;
 
         case('\0'): return TOK_EOF;
@@ -93,6 +97,14 @@ static TokType get_two_char_toktype(char c1, char c2) {
     if (c1 == '-' && c2 == '-') return TOK_DECREMENT;
     if (c1 == '<' && c2 == '<') return TOK_LSHIFT;
     if (c1 == '>' && c2 == '>') return TOK_RSHIFT;
+
+    if (c1 == '&' && c2 == '&') return TOK_TWOAMPERSAND;
+    if (c1 == '|' && c2 == '|') return TOK_TWOPIPE;
+    if (c1 == '=' && c2 == '=') return TOK_TWOEQUALS;
+    if (c1 == '!' && c2 == '=') return TOK_EXCLAMATIONEQUAL;
+
+    if (c1 == '<' && c2 == '=') return TOK_LANGLEEQUAL;
+    if (c1 == '>' && c2 == '=') return TOK_RANGLEEQUAL;
 
     return TOK_ERR;
 }
@@ -257,6 +269,18 @@ void print_token_list(TokArray token_list) {
 
             case(TOK_LSHIFT): printf("<< "); break;
             case(TOK_RSHIFT): printf(">> "); break;
+
+            case(TOK_EXCLAMATION): printf("! "); break;
+            case(TOK_TWOAMPERSAND): printf("&& "); break;
+            case(TOK_TWOPIPE): printf("|| "); break;
+            
+            case(TOK_TWOEQUALS): printf("== "); break;
+            case(TOK_EXCLAMATIONEQUAL): printf("!= "); break;
+
+            case(TOK_LANGLE): printf("< "); break;
+            case(TOK_RANGLE): printf("> "); break;
+            case(TOK_LANGLEEQUAL): printf("<= "); break;
+            case(TOK_RANGLEEQUAL): printf(">= "); break;
 
             case(TOK_SEMI): printf("; "); break;
             
