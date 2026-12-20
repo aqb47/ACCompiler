@@ -6,11 +6,16 @@
 #include "../include/da.h"
 
 static int temp_var_count = 0;
+static int and_label_count = 0;
+static int or_label_count = 0;
 
 // Prototypes
 static TacFunction* get_tac_function(Function* c_function);
 static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_statement);
+
 static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp);
+static TacVal emit_and(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2);
+static TacVal emit_or(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2);
 
 static void generate_temp_name(TacVal* dst_tacval);
 
@@ -97,6 +102,112 @@ static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_
     return 0;
 }
 
+static TacVal emit_and(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2) {
+    // Make false and end labels
+    TacInstruction false_label = {.type = TACINSTRUCTION_LABEL};
+    sprintf(false_label.label.identifier, "and_false.%d", and_label_count);
+
+    TacInstruction end_label = {.type = TACINSTRUCTION_LABEL};
+    sprintf(end_label.label.identifier, "and_end.%d", and_label_count);
+
+    and_label_count++; // Keep increasing this for every 'and' condition
+
+    // Generate instructions for first expression
+    TacVal c_exp_1_val = emit_tac(instructions, c_exp_1);
+    
+    TacInstruction jump_if_zero_1 = {.type = TACINSTRUCTION_JUMPIFZERO, .conditional_jump.condition = c_exp_1_val};
+    strncpy(jump_if_zero_1.conditional_jump.identifier, false_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+    if (TacInstructionArray_append(instructions, jump_if_zero_1)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array for conditional jump\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+    
+    // Generate instructions for second instructions
+    TacVal c_exp_2_val = emit_tac(instructions, c_exp_2);
+    
+    TacInstruction jump_if_zero_2 = {.type = TACINSTRUCTION_JUMPIFZERO, .conditional_jump.condition = c_exp_2_val};
+    strncpy(jump_if_zero_2.conditional_jump.identifier, false_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+    if (TacInstructionArray_append(instructions, jump_if_zero_2)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array for conditional jump\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+
+    // Create result variable
+    TacVal result = {.type = TACVAL_VAR};
+    generate_temp_name(&result);
+
+    TacInstruction copy_1 = {.type = TACINSTRUCTION_COPY, .copy.src = (TacVal) {.type = TACVAL_CONST, .val = 1}, .copy.dst = result};
+    
+    TacInstruction jump = {.type = TACINSTRUCTION_JUMP};
+    strncpy(jump.unconditional_jump.identifier, end_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+    TacInstruction copy_0 = {.type = TACINSTRUCTION_COPY, .copy.src = (TacVal) {.type = TACVAL_CONST, .val = 0}, .copy.dst = result};
+
+    if (TacInstructionArray_append(instructions, copy_1) ||
+        TacInstructionArray_append(instructions, jump) ||
+        TacInstructionArray_append(instructions, false_label) ||
+        TacInstructionArray_append(instructions, copy_0) ||
+        TacInstructionArray_append(instructions, end_label)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+
+    return result;
+}
+
+static TacVal emit_or(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2) {
+    // Make true and end labels
+    TacInstruction true_label = {.type = TACINSTRUCTION_LABEL};
+    sprintf(true_label.label.identifier, "or_true.%d", or_label_count);
+
+    TacInstruction end_label = {.type = TACINSTRUCTION_LABEL};
+    sprintf(end_label.label.identifier, "or_end.%d", or_label_count);
+
+    or_label_count++; // Keep increasing this for every 'or' condition
+
+    // Generate instructions for first expression
+    TacVal c_exp_1_val = emit_tac(instructions, c_exp_1);
+    
+    TacInstruction jump_if_not_zero_1 = {.type = TACINSTRUCTION_JUMPIFNOTZERO, .conditional_jump.condition = c_exp_1_val};
+    strncpy(jump_if_not_zero_1.conditional_jump.identifier, true_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+    if (TacInstructionArray_append(instructions, jump_if_not_zero_1)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array for conditional jump\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+    
+    // Generate instructions for second instructions
+    TacVal c_exp_2_val = emit_tac(instructions, c_exp_2);
+    
+    TacInstruction jump_if_not_zero_2 = {.type = TACINSTRUCTION_JUMPIFNOTZERO, .conditional_jump.condition = c_exp_2_val};
+    strncpy(jump_if_not_zero_2.conditional_jump.identifier, true_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+    if (TacInstructionArray_append(instructions, jump_if_not_zero_2)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array for conditional jump\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+
+    // Create result variable
+    TacVal result = {.type = TACVAL_VAR};
+    generate_temp_name(&result);
+
+    TacInstruction copy_1 = {.type = TACINSTRUCTION_COPY, .copy.src = (TacVal) {.type = TACVAL_CONST, .val = 1}, .copy.dst = result};
+    
+    TacInstruction jump = {.type = TACINSTRUCTION_JUMP};
+    strncpy(jump.unconditional_jump.identifier, end_label.label.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+    TacInstruction copy_0 = {.type = TACINSTRUCTION_COPY, .copy.src = (TacVal) {.type = TACVAL_CONST, .val = 0}, .copy.dst = result};
+
+    if (TacInstructionArray_append(instructions, copy_0) ||
+        TacInstructionArray_append(instructions, jump) ||
+        TacInstructionArray_append(instructions, true_label) ||
+        TacInstructionArray_append(instructions, copy_1) ||
+        TacInstructionArray_append(instructions, end_label)) {
+        fprintf(stderr, "Error: Could not add instruction to TAC instruction array\n");
+        return (TacVal) {.type = TACVAL_ERR};
+    }
+
+    return result;
+}
+
 static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
     switch(c_exp->type) {
         // If expression is a constant, no instruction
@@ -128,6 +239,10 @@ static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp) {
 
         // If expression is a binary operation
         case(EXP_BINOP): {
+            // Since we have short-circuit evaluation for logical and, or
+            if (c_exp->binop->type == BINOP_LOGAND) return emit_and(instructions, c_exp->binop->lhs, c_exp->binop->rhs);
+            if (c_exp->binop->type == BINOP_LOGOR) return emit_or(instructions, c_exp->binop->lhs, c_exp->binop->rhs);
+
             // Two sources
             TacVal src1 = emit_tac(instructions, c_exp->binop->lhs);
             if (src1.type == TACVAL_ERR) {
@@ -176,6 +291,7 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                 switch(instructions.arr[i].unop.op) {
                     case(UNOP_COMPLEMENT): printf("Complement("); break;
                     case(UNOP_NEGATE): printf("Negate("); break;
+                    case(UNOP_LOGNOT): printf("LogNot("); break;
                 }
                 
                 pretty_print_tac_val(instructions.arr[i].unop.src);
@@ -199,6 +315,14 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                     case(BINOP_XOR): printf("Xor("); break;
                     case(BINOP_LSHIFT): printf("LShift("); break;
                     case(BINOP_RSHIFT): printf("RShift("); break;
+                    case(BINOP_LOGAND): printf("LogAnd("); break;
+                    case(BINOP_LOGOR): printf("LogOr("); break;
+                    case(BINOP_EQUAL): printf("Equal("); break;
+                    case(BINOP_NOTEQUAL): printf("NotEqual("); break;
+                    case(BINOP_LESSTHAN): printf("LessThan("); break;
+                    case(BINOP_GREATERTHAN): printf("GreaterThan("); break;
+                    case(BINOP_LESSTHANOREQUAL): printf("LessThanOrEqual("); break;
+                    case(BINOP_GREATERTHANOREQUAL): printf("GreaterThanOrEqual("); break;
                 }
                 
                 pretty_print_tac_val(instructions.arr[i].binop.src1);
@@ -215,6 +339,48 @@ static void pretty_print_tac_instructions(TacInstructionArray instructions) {
                 pretty_print_tac_val(instructions.arr[i].val);
 
                 printf(";");
+
+                break;
+
+            case(TACINSTRUCTION_COPY):
+                printf("Copy(");
+
+                pretty_print_tac_val(instructions.arr[i].copy.src);
+                printf(",");
+                pretty_print_tac_val(instructions.arr[i].copy.dst);
+
+                printf(");");
+
+                break;
+            
+            case(TACINSTRUCTION_JUMP):
+                printf("Jump('%s');", instructions.arr[i].unconditional_jump.identifier);
+                break;
+
+            case(TACINSTRUCTION_JUMPIFZERO):
+                printf("JumpIfZero(");
+
+                pretty_print_tac_val(instructions.arr[i].conditional_jump.condition);
+                printf(",");
+                printf("'%s'", instructions.arr[i].conditional_jump.identifier);
+
+                printf(");");
+
+                break;
+
+            case(TACINSTRUCTION_JUMPIFNOTZERO):
+                printf("JumpIfNotZero(");
+
+                pretty_print_tac_val(instructions.arr[i].conditional_jump.condition);
+                printf(",");
+                printf("'%s'", instructions.arr[i].conditional_jump.identifier);
+
+                printf(");");
+
+                break;
+
+            case(TACINSTRUCTION_LABEL):
+                printf("Label('%s');", instructions.arr[i].label.identifier);
 
                 break;
         }

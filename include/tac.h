@@ -12,7 +12,12 @@
 typedef enum {
     TACINSTRUCTION_RETURN,
     TACINSTRUCTION_UNARY,
-    TACINSTRUCTION_BINARY
+    TACINSTRUCTION_BINARY,
+    TACINSTRUCTION_COPY,
+    TACINSTRUCTION_JUMP,
+    TACINSTRUCTION_JUMPIFZERO,
+    TACINSTRUCTION_JUMPIFNOTZERO,
+    TACINSTRUCTION_LABEL,
 } TacInstructionType;
 
 typedef enum {
@@ -53,6 +58,28 @@ typedef struct {
             TacVal src2;
             TacVal dst;
         } binop;
+
+        // For copy
+        struct {
+            TacVal src;
+            TacVal dst;
+        } copy;
+
+        // For unconditional jump
+        struct {
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } unconditional_jump;
+
+        // For conditional jump
+        struct {
+            TacVal condition;
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } conditional_jump;
+
+        // For label
+        struct {
+            char identifier[TOKEN_IDENTIFIER_LENGTH];
+        } label;
     };
 } TacInstruction;
 
