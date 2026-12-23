@@ -85,6 +85,8 @@ static TokType get_char_toktype(char c) {
         case('<'): return TOK_LANGLE;
         case('>'): return TOK_RANGLE;
 
+        case('='): return TOK_EQUAL;
+
         case(';'): return TOK_SEMI;
 
         case('\0'): return TOK_EOF;
@@ -281,6 +283,8 @@ void print_token_list(TokArray token_list) {
             case(TOK_RANGLE): printf("> "); break;
             case(TOK_LANGLEEQUAL): printf("<= "); break;
             case(TOK_RANGLEEQUAL): printf(">= "); break;
+
+            case(TOK_EQUAL): printf("= "); break;
 
             case(TOK_SEMI): printf("; "); break;
             

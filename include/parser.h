@@ -2,6 +2,7 @@
 #define PARSER_H
 
 #include "lexer.h"
+#include "da.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,11 +11,14 @@
 typedef struct Expression Expression;
 typedef struct Unop Unop;
 typedef struct Binop Binop;
+typedef struct Assignment Assignment;
 
 typedef enum {
     EXP_CONST,
+    EXP_VAR,
     EXP_UNOP,
-    EXP_BINOP
+    EXP_BINOP,
+    EXP_ASSIGNMENT
 } ExpressionType;
 
 struct Expression {
@@ -22,9 +26,16 @@ struct Expression {
     
     union {
         int constant;
+        char identifier[TOKEN_IDENTIFIER_LENGTH];
         Unop* unop;
         Binop* binop;
+        Assignment* assignment;
     };
+};
+
+struct Assignment {
+    Expression* lvalue;
+    Expression* rvalue;
 };
 
 typedef enum {
@@ -68,7 +79,9 @@ struct Binop {
 };
 
 typedef enum {
-    STATEMENT_RETURN
+    STATEMENT_RETURN,
+    STATEMENT_EXPRESSION,
+    STATEMENT_NULL
 } StatementType;
 
 typedef struct {
@@ -78,12 +91,35 @@ typedef struct {
         struct {
             Expression* value;
         } ret;
+
+        Expression* exp;
     };
 } Statement;
 
 typedef struct {
+    char identfier[TOKEN_IDENTIFIER_LENGTH];
+    Expression* init; // Optional
+} Declaration;
+
+typedef enum {
+    BLOCKITEM_STATEMENT,
+    BLOCKITEM_DECLARATION
+} BlockItemType;
+
+typedef struct {
+    BlockItemType type;
+
+    union {
+        Statement* s;
+        Declaration* d;
+    }; 
+} BlockItem;
+
+DA_DEFINE(BlockItem*, BlockItemArray)
+
+typedef struct {
     char name[TOKEN_IDENTIFIER_LENGTH];
-    Statement* body;
+    BlockItemArray body;
 } Function;
 
 typedef struct {

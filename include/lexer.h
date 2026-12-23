@@ -47,6 +47,8 @@ typedef enum {
     TOK_LANGLEEQUAL, // <=
     TOK_RANGLEEQUAL, // >=
 
+    TOK_EQUAL, // =
+
     TOK_INT,
     TOK_VOID,
     TOK_RETURN,

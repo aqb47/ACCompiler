@@ -15,7 +15,10 @@ static Token consume_token(Lexer* lexer);
 static int expect_token(Lexer* lexer, TokType want, Token* into);
 
 static Function* parse_function(Lexer* lexer);
+
 static Statement* parse_statement(Lexer* lexer);
+static Declaration* parse_declaration(Lexer* lexer);
+
 static Expression* parse_factor(Lexer* lexer);
 static Expression* parse_expression(Lexer* lexer, int min_precedence);
 static Unop* parse_unop(Lexer* lexer);
@@ -61,6 +64,7 @@ static const char* tok_name(TokType type) {
         case(TOK_RANGLE): return ">";
         case(TOK_LANGLEEQUAL): return "<=";
         case(TOK_RANGLEEQUAL): return ">=";
+        case(TOK_EQUAL): return "=";
         case(TOK_DECREMENT): return "--";
     }
 
@@ -150,22 +154,55 @@ static Function* parse_function(Lexer* lexer) {
 
     strncpy(function->name, name_token.identifier, TOKEN_IDENTIFIER_LENGTH);
     
-    // Expect a statement
-    Statement* statement = parse_statement(lexer);
-    if (statement == NULL) {
-        free(function);
-        return NULL;
+    // Expect body
+    BlockItemArray_init(&function->body);
+
+    // Keep parsing a block body until we hit a '}'
+    while (peek_token_type(lexer) != TOK_RBRACE) {
+        BlockItem* item = malloc(sizeof(BlockItem));
+        if (item == NULL) {
+            fprintf(stderr, "Error: Could not allocate memory for block item\n");
+
+            free_block_body(function->body);
+            free(function);
+            return NULL;
+        }
+
+        // If peeked token is an 'int', we have a declaration
+        if (peek_token_type(lexer) == TOK_INT) {
+            item->type = BLOCKITEM_DECLARATION;
+            
+            item->d = parse_declaration(lexer);
+            if (item->d == NULL) {
+                free(item);
+                free_block_body(function->body);
+                free(function);
+                return NULL;
+            }
+        }
+        // If not, that's a statement
+        else {
+            item->type = BLOCKITEM_STATEMENT;
+
+            item->s = parse_statement(lexer);
+            if (item->s == NULL) {
+                free(item);
+                free_block_body(function->body);
+                free(function);
+                return NULL;
+            }
+        }
+
+        if (BlockItemArray_append(&function->body, item)) {
+            fprintf(stderr, "Error: Could not append block item to function body\n");
+
+            free_block_item(item);
+            free_block_body(function->body);
+            free(function);
+            return NULL;
+        }
     }
 
-    // Expect '}'
-    if (!expect_token(lexer, TOK_RBRACE, NULL)) {
-        free_expression(statement->ret.value);
-        free(statement);
-        free(function);
-        return NULL;
-    }
-
-    function->body = statement;
     return function;
 }
 
@@ -178,29 +215,48 @@ static Statement* parse_statement(Lexer* lexer) {
         return NULL;
     }
 
-    // Expect 'return'
-    if (!expect_token(lexer, TOK_RETURN, NULL)) {
-        free(statement);
-        return NULL;
+    // Find out what type of statement we have
+    if (peek_token_type(lexer) == TOK_RETURN) {
+        statement->type = STATEMENT_RETURN;
+        consume_token(lexer);
     }
-
-    // Expect an expression
-    Expression* exp = parse_expression(lexer, 0);
-    if (exp == NULL) {
-        free(statement);
-        return NULL;
+    else if (peek_token_type(lexer) == TOK_SEMI) { 
+        statement->type = STATEMENT_NULL;
+        consume_token(lexer);
     }
+    else statement->type = STATEMENT_EXPRESSION;
 
-    // Expect ';'
-    if (!expect_token(lexer, TOK_SEMI, NULL)) {
-        free_expression(exp);
-        free(statement);
-        return NULL;
+    Expression* exp;
+    if (statement->type == STATEMENT_RETURN || statement->type == STATEMENT_EXPRESSION) {
+        // Expect expression
+        exp = parse_expression(lexer, 0);
+        if (exp == NULL) {
+            free(statement);
+            return NULL;
+        }
+
+        // Expect ';'
+        if (!expect_token(lexer, TOK_SEMI, NULL)) {
+            free_expression(exp);
+            free(statement);
+            return NULL;
+        }
     }
+    
+    if (statement->type == STATEMENT_RETURN) statement->ret.value = exp;
+    else if (statement->type == STATEMENT_EXPRESSION) statement->exp = exp;
 
-    statement->type = STATEMENT_RETURN;
-    statement->ret.value = exp;
     return statement;
+}
+
+static Declaration* parse_declaration(Lexer* lexer) {
+    // Allocate
+    Declaration* declaration = malloc(sizeof(Declaration));
+    if (declaration == NULL) {
+        fprintf(stderr, "Error: Could not allocate memory for declaration\n");
+
+        return NULL;
+    }
 }
 
 static Expression* parse_factor(Lexer* lexer) {
@@ -358,8 +414,7 @@ static void free_expression(Expression* exp) {
 }
 
 void free_ast(Program* program) {
-    free_expression(program->function->body->ret.value);
-    free(program->function->body);
+    free_block_body(program->function->body);
     free(program->function);
     free(program);
 }
