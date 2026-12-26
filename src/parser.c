@@ -23,8 +23,15 @@ static Expression* parse_factor(Lexer* lexer);
 static Expression* parse_expression(Lexer* lexer, int min_precedence);
 static Unop* parse_unop(Lexer* lexer);
 
+static void free_block_body(BlockItemArray* body);
+static void free_block_item(BlockItem* item);
+static void free_statement(Statement* statement);
+static void free_declaration(Declaration* declaration);
 static void free_expression(Expression* exp);
 
+static void pretty_print_block_body(BlockItemArray body);
+static void pretty_print_statement(Statement* statement);
+static void pretty_print_declaration(Declaration* declaration);
 static void pretty_print_expression(Expression* exp);
 static void pretty_print_unop(Unop* unop);
 static void pretty_print_binop(Binop* binop);
@@ -159,11 +166,21 @@ static Function* parse_function(Lexer* lexer) {
 
     // Keep parsing a block body until we hit a '}'
     while (peek_token_type(lexer) != TOK_RBRACE) {
+        // If we reach end of stream without a single closing brace
+        if (peek_token_type(lexer) == TOK_EOF) {
+            expect_token(lexer, TOK_RBRACE, NULL);
+
+            free_block_body(&function->body);
+            free(function);
+            return NULL;
+        }
+
+        // Allocate block item
         BlockItem* item = malloc(sizeof(BlockItem));
         if (item == NULL) {
             fprintf(stderr, "Error: Could not allocate memory for block item\n");
 
-            free_block_body(function->body);
+            free_block_body(&function->body);
             free(function);
             return NULL;
         }
@@ -175,7 +192,7 @@ static Function* parse_function(Lexer* lexer) {
             item->d = parse_declaration(lexer);
             if (item->d == NULL) {
                 free(item);
-                free_block_body(function->body);
+                free_block_body(&function->body);
                 free(function);
                 return NULL;
             }
@@ -187,21 +204,24 @@ static Function* parse_function(Lexer* lexer) {
             item->s = parse_statement(lexer);
             if (item->s == NULL) {
                 free(item);
-                free_block_body(function->body);
+                free_block_body(&function->body);
                 free(function);
                 return NULL;
             }
         }
 
+        // Add it to list
         if (BlockItemArray_append(&function->body, item)) {
             fprintf(stderr, "Error: Could not append block item to function body\n");
 
             free_block_item(item);
-            free_block_body(function->body);
+            free_block_body(&function->body);
             free(function);
             return NULL;
         }
     }
+
+    consume_token(lexer);
 
     return function;
 }
@@ -257,6 +277,46 @@ static Declaration* parse_declaration(Lexer* lexer) {
 
         return NULL;
     }
+
+    Token name_token;
+    // Expect 'int', identifier
+    if (!expect_token(lexer, TOK_INT, NULL) ||
+        !expect_token(lexer, TOK_IDENT, &name_token)) {
+        free(declaration);
+        return NULL;
+    }
+
+    strncpy(declaration->identfier, name_token.identifier, TOKEN_IDENTIFIER_LENGTH);
+
+    // If the next token is not ';' and is '=', there is an optional intitializer expression
+    if (peek_token_type(lexer) != TOK_SEMI) {
+        if (!expect_token(lexer, TOK_EQUAL, NULL)) {
+            free(declaration);
+            return NULL;
+        }
+
+        Expression* init = parse_expression(lexer, 0);
+        if (init == NULL) {
+            free(declaration);
+            return NULL;
+        }
+
+        // Expect ';' after initializer
+        if (!expect_token(lexer, TOK_SEMI, NULL)) {
+            free_expression(init);
+            free(declaration);
+            return NULL;
+        }
+
+        declaration->init = init;
+    }
+    // No initializer, set initializer expression to NULL
+    else {
+        consume_token(lexer);
+        declaration->init = NULL;
+    }
+
+    return declaration;
 }
 
 static Expression* parse_factor(Lexer* lexer) {
@@ -275,6 +335,15 @@ static Expression* parse_factor(Lexer* lexer) {
     if (next == TOK_CONST) {
         exp->type = EXP_CONST;
         exp->constant = consume_token(lexer).value;
+
+        return exp;
+    }
+    else if (next == TOK_IDENT) {
+        exp->type = EXP_VAR;
+        
+        Token name_token;
+        name_token = consume_token(lexer);
+        strncpy(exp->identifier, name_token.identifier, TOKEN_IDENTIFIER_LENGTH);
 
         return exp;
     }
@@ -323,36 +392,70 @@ static Expression* parse_expression(Lexer* lexer, int min_precedence) {
 
     while(is_binop(next_token_type) && precedence(next_token_type) >= min_precedence) {
         consume_token(lexer);
-        BinopType operator = get_binoptype(next_token_type);
 
-        Expression* right = parse_expression(lexer, precedence(next_token_type) + 1);
-        if (right == NULL) {
-            free_expression(left);
-            return NULL;
+        if (next_token_type == TOK_EQUAL) {
+            Expression* right = parse_expression(lexer, precedence(next_token_type)); // Right associativity
+            if (right == NULL) {
+                free_expression(left);
+                return NULL;
+            }
+
+            // left = Assignment(left, right)
+            Expression* assignment_expr = malloc(sizeof(Expression));
+            if (assignment_expr == NULL) {
+                free_expression(left);
+                free_expression(right);
+                return NULL;
+            }
+
+            assignment_expr->assignment = malloc(sizeof(Assignment));
+            if (assignment_expr->assignment == NULL) {
+                free(assignment_expr);
+                free_expression(left);
+                free_expression(right);
+                return NULL;
+            }
+
+            assignment_expr->type = EXP_ASSIGNMENT;
+
+            assignment_expr->assignment->lvalue = left;
+            assignment_expr->assignment->rvalue = right;
+
+            left = assignment_expr;
         }
+        else {
+            BinopType operator = get_binoptype(next_token_type);
 
-        Expression* binop_expr = malloc(sizeof(Expression));
-        if (binop_expr == NULL) {
-            free_expression(left);
-            free_expression(right);
-            return NULL;
+            Expression* right = parse_expression(lexer, precedence(next_token_type) + 1); // Left associativity
+            if (right == NULL) {
+                free_expression(left);
+                return NULL;
+            }
+
+            // left = Binop(op, left, right)
+            Expression* binop_expr = malloc(sizeof(Expression));
+            if (binop_expr == NULL) {
+                free_expression(left);
+                free_expression(right);
+                return NULL;
+            }
+
+            binop_expr->binop = malloc(sizeof(Binop));
+            if (binop_expr->binop == NULL) {
+                free(binop_expr);
+                free_expression(left);
+                free_expression(right);
+                return NULL;
+            }
+
+            binop_expr->type = EXP_BINOP;
+            binop_expr->binop->type = operator;
+
+            binop_expr->binop->lhs = left;
+            binop_expr->binop->rhs = right;
+
+            left = binop_expr;
         }
-
-        binop_expr->binop = malloc(sizeof(Binop));
-        if (binop_expr->binop == NULL) {
-            free(binop_expr);
-            free_expression(left);
-            free_expression(right);
-            return NULL;
-        }
-
-        binop_expr->type = EXP_BINOP;
-        binop_expr->binop->type = operator;
-
-        binop_expr->binop->lhs = left;
-        binop_expr->binop->rhs = right;
-
-        left = binop_expr;
 
         next_token_type = peek_token_type(lexer);
     }
@@ -397,7 +500,13 @@ static Unop* parse_unop(Lexer* lexer) {
 }
 
 static void free_expression(Expression* exp) {
-    if (exp->type == EXP_CONST) {
+    if (exp->type == EXP_CONST || exp->type == EXP_VAR) {
+        free(exp);
+    }
+    else if (exp->type == EXP_ASSIGNMENT) {
+        free_expression(exp->assignment->lvalue);
+        free_expression(exp->assignment->rvalue);
+        free(exp->assignment);
         free(exp);
     }
     else if (exp->type == EXP_UNOP) {
@@ -413,8 +522,52 @@ static void free_expression(Expression* exp) {
     }
 }
 
+static void free_statement(Statement* statement) {
+    switch(statement->type) {
+        case(STATEMENT_RETURN):
+            free_expression(statement->ret.value);
+            break;
+
+        case(STATEMENT_EXPRESSION):
+            free_expression(statement->exp);
+            break;
+
+        default: break;
+    }
+
+    free(statement);
+}
+
+static void free_declaration(Declaration* declaration) {
+    if (declaration->init != NULL) {
+        free_expression(declaration->init);
+    }
+
+    free(declaration);
+}
+
+static void free_block_item(BlockItem* item) {
+    switch(item->type) {
+        case(BLOCKITEM_STATEMENT):
+            free_statement(item->s);
+            break;
+
+        case(BLOCKITEM_DECLARATION):
+            free_declaration(item->d);
+            break;
+    }
+
+    free(item);
+}
+
+// Free each statement/declaration of block body and the block body itself
+static void free_block_body(BlockItemArray* body) {
+    for (int i = 0; i < body->size; i++) free_block_item(body->arr[i]);
+    free(body->arr);
+}
+
 void free_ast(Program* program) {
-    free_block_body(program->function->body);
+    free_block_body(&program->function->body);
     free(program->function);
     free(program);
 }
@@ -481,19 +634,73 @@ static void pretty_print_binop(Binop* binop) {
     printf(")");
 }
 
+static void pretty_print_statement(Statement* statement) {
+    printf("Statement(");
+    switch(statement->type) {
+        case(STATEMENT_NULL):
+            printf("Null");
+            break;
+        case(STATEMENT_RETURN):
+            printf("Return(");
+            pretty_print_expression(statement->ret.value);
+            break;
+        case(STATEMENT_EXPRESSION):
+            pretty_print_expression(statement->exp);
+            break;
+    }
+    printf(")");
+}
+
+static void pretty_print_declaration(Declaration* declaration) {
+    printf("Declaration(");
+    
+    printf("%s", declaration->identfier);
+
+    if (declaration->init != NULL) {
+        printf(", ");
+        pretty_print_expression(declaration->init);
+    }
+
+    printf(")");
+}
+
+static void pretty_print_block_body(BlockItemArray body) {
+    for (int i = 0; i < body.size; i++) {
+        switch(body.arr[i]->type) {
+            case(BLOCKITEM_STATEMENT):
+                pretty_print_statement(body.arr[i]->s);
+                break;
+            case(BLOCKITEM_DECLARATION):
+                pretty_print_declaration(body.arr[i]->d);
+                break;
+        }
+
+        if (i < body.size - 1) printf(",\n");
+    }
+}
+
 static void pretty_print_expression(Expression* exp) {
     switch(exp->type) {
         case(EXP_CONST):
             printf("Constant(%d)", exp->constant); break;
+        case(EXP_VAR):
+            printf("Variable(%s)", exp->identifier); break;
         case(EXP_UNOP):
             pretty_print_unop(exp->unop); break;
         case(EXP_BINOP):
             pretty_print_binop(exp->binop); break;
+        case(EXP_ASSIGNMENT):
+            printf("Assignment(");
+            pretty_print_expression(exp->assignment->lvalue);
+            printf(", ");
+            pretty_print_expression(exp->assignment->rvalue);
+            
+            break;
     }
 }
 
 static int is_binop(TokType type) {
-    return (int) get_binoptype(type) != -1;
+    return ((int) get_binoptype(type) != -1) || type == TOK_EQUAL;
 }
 
 static BinopType get_binoptype(TokType type) {
@@ -546,17 +753,19 @@ static int precedence(TokType type) {
         case(TOK_TWOAMPERSAND): return 20;
         case(TOK_TWOPIPE): return 10;
 
+        case(TOK_EQUAL): return 2;
+
         default: return -1;
     }
 }
 
 void pretty_print(Program* program) {
     printf("Program(\n");
-    printf("\tFunction(\n");
-    printf("\t\tname='%s'\n", program->function->name);
-    printf("\t\tbody=Return(\n");
-    printf("\t\t\t"); pretty_print_expression(program->function->body->ret.value); printf("\n");
-    printf("\t\t)\n");
-    printf("\t)\n");
+    printf("Function(\n");
+    printf("name='%s'\n", program->function->name);
+    printf("body=(\n");
+    pretty_print_block_body(program->function->body); printf("\n");
+    printf(")\n");
+    printf(")\n");
     printf(")\n");
 }

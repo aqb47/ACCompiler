@@ -11,7 +11,7 @@ static int or_label_count = 0;
 
 // Prototypes
 static TacFunction* get_tac_function(Function* c_function);
-static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_statement);
+static int get_tac_instructions(TacInstructionArray* instructions, BlockItemArray* c_body);
 
 static TacVal emit_tac(TacInstructionArray* instructions, Expression* c_exp);
 static TacVal emit_and(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2);
@@ -66,7 +66,7 @@ static TacFunction* get_tac_function(Function* c_function) {
     strncpy(function->name, c_function->name, TOKEN_IDENTIFIER_LENGTH);
 
     // Get body
-    if (get_tac_instructions(&function->instructions, c_function->body)) {
+    if (get_tac_instructions(&function->instructions, &c_function->body)) {
         free(function);
         return NULL;
     }
@@ -74,33 +74,36 @@ static TacFunction* get_tac_function(Function* c_function) {
     return function;
 }
 
-// Initialize instruction list and get required instructions from expression
-static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_statement) {
-    if (TacInstructionArray_init(instructions)) {
-        fprintf(stderr, "Error: Could not allocate memory for TAC instructions\n");
-
-        return 1;
-    }
-
-    switch(c_statement->type) {
-        case(STATEMENT_RETURN): { 
-            TacVal return_val = emit_tac(instructions, c_statement->ret.value);
-
-            if (return_val.type == TACVAL_ERR) {
-                fprintf(stderr, "Error: TAC Emission failed\n");
-                free(instructions->arr);
-                return 2;
-            }
-
-            if (TacInstructionArray_append(instructions, (TacInstruction) {.type = TACINSTRUCTION_RETURN, .val = return_val})) {
-                free(instructions->arr);
-                return 3;
-            }
-        }
-    }
-
-    return 0;
+static int get_tac_instructions(TacInstructionArray* instructions, BlockItemArray* c_body) {
+    // TODO
 }
+// Initialize instruction list and get required instructions from expression
+// static int get_tac_instructions(TacInstructionArray* instructions, Statement* c_statement) {
+//     if (TacInstructionArray_init(instructions)) {
+//         fprintf(stderr, "Error: Could not allocate memory for TAC instructions\n");
+
+//         return 1;
+//     }
+
+//     switch(c_statement->type) {
+//         case(STATEMENT_RETURN): { 
+//             TacVal return_val = emit_tac(instructions, c_statement->ret.value);
+
+//             if (return_val.type == TACVAL_ERR) {
+//                 fprintf(stderr, "Error: TAC Emission failed\n");
+//                 free(instructions->arr);
+//                 return 2;
+//             }
+
+//             if (TacInstructionArray_append(instructions, (TacInstruction) {.type = TACINSTRUCTION_RETURN, .val = return_val})) {
+//                 free(instructions->arr);
+//                 return 3;
+//             }
+//         }
+//     }
+
+//     return 0;
+// }
 
 static TacVal emit_and(TacInstructionArray* instructions, Expression* c_exp_1, Expression* c_exp_2) {
     // Make false and end labels
